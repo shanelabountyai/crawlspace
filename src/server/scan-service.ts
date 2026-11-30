@@ -6,7 +6,7 @@ import { injectedDeps } from "./crawl-options";
 import { getDb } from "./db";
 import { hubspotFromEnv } from "./hubspot";
 import { LeadService } from "./lead-service";
-import { HOUR_MS, PRODUCTION_SCAN_LIMITS, PRUNE_EVERY_MS, QUEUE_LIMIT, REPORT_RETENTION_DAYS, SCAN_DEADLINE_MS, WindowCounter, type ScanLimits } from "./limits";
+import { HOUR_MS, PRODUCTION_PDF_LIMITS, PRODUCTION_SCAN_LIMITS, PRUNE_EVERY_MS, QUEUE_LIMIT, REPORT_RETENTION_DAYS, SCAN_DEADLINE_MS, WindowCounter, type PdfLimits, type ScanLimits } from "./limits";
 import { clipScorecard, LeadStore, ScanStore, summariseCrawl } from "./store";
 
 export { QUEUE_LIMIT } from "./limits";
@@ -234,6 +234,11 @@ export function resolveDeps(): ScanServiceDeps {
   };
 }
 
+/** The PDF gate's limits: the production numbers unless the e2e harness injected its own in process (D-27). */
+export function resolvePdfLimits(): PdfLimits {
+  return injectedDeps()?.pdfLimits ?? PRODUCTION_PDF_LIMITS;
+}
+
 export function getScanService(): Promise<ScanService> {
   const g = globalThis as Holder;
   g[KEY] ??= (async () => {
@@ -257,7 +262,7 @@ export function getLeadService(): Promise<LeadService> {
   const g = globalThis as LeadHolder;
   g[LEADS_KEY] ??= (async () => {
     const svc = await getScanService();
-    return new LeadService(svc.store, new LeadStore(getDb()), hubspotFromEnv());
+    return new LeadService(svc.store, new LeadStore(getDb()), hubspotFromEnv(), undefined, resolvePdfLimits());
   })().catch((e: unknown) => {
     delete g[LEADS_KEY]; // same as getScanService (CQ-6)
     throw e;

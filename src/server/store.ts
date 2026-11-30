@@ -233,9 +233,34 @@ export interface ScanListItem {
   expired: boolean;
 }
 
+/** One writer at a time per database for the gate's count-then-insert (the app is one process, D-29). */
+const gateQueues = new WeakMap<Db, Promise<unknown>>();
+
 /** Leads left at the PDF gate (D-36). */
 export class LeadStore {
   constructor(private readonly db: Db, private readonly now: () => Date = () => new Date()) {}
+
+  /**
+   * The gate's write (PRD-03 requirement 4; NEXT item 4): count this scan's and everyone's leads since `since` and
+   * insert the new one in one transaction, one request at a time, so posts that arrive together can never store more
+   * than a limit allows. Returns the lead, or which limit refused it.
+   */
+  createWithinLimits(scanId: string, email: string, limits: { since: Date; perScan?: number; total?: number }): Promise<LeadView | "scan-limit" | "total-limit"> {
+    const turn = (gateQueues.get(this.db) ?? Promise.resolve()).then(
+      () =>
+        this.db.$transaction(async (tx) => {
+          if (limits.perScan !== undefined && (await tx.lead.count({ where: { scanId, createdAt: { gte: limits.since } } })) >= limits.perScan) return "scan-limit" as const;
+          if (limits.total !== undefined && (await tx.lead.count({ where: { createdAt: { gte: limits.since } } })) >= limits.total) return "total-limit" as const;
+          const row = await tx.lead.create({
+            data: { id: newScanId(), scanId, email, createdAt: this.now(), hubspotStatus: "off" },
+            include: { scan: { select: { url: true } } },
+          });
+          return toLead(row);
+        }),
+    );
+    gateQueues.set(this.db, turn.catch(() => undefined));
+    return turn;
+  }
 
   async create(scanId: string, email: string): Promise<LeadView> {
     const row = await this.db.lead.create({

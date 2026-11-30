@@ -1,10 +1,11 @@
 import { pdfFileName, renderReportPdf } from "@/lib/report/pdf";
 import { PDF_GATE_TEXT } from "@/lib/report/words";
 import { hubspotFromEnv, type LeadSink } from "./hubspot";
+import { HOUR_MS, PDF_PER_SCAN_PER_HOUR, WindowCounter, type PdfLimits } from "./limits";
 import { LeadStore, type LeadView, type ScanStore } from "./store";
 
-/** Gate submissions accepted per scan per hour (D-38). */
-export const LEADS_PER_SCAN_PER_HOUR = 10;
+/** Gate submissions accepted per scan per hour (D-38); the number lives with the other limits. */
+export const LEADS_PER_SCAN_PER_HOUR = PDF_PER_SCAN_PER_HOUR;
 export const MAX_EMAIL_LENGTH = 254;
 // Syntax check only (no double opt-in in v1, D-38): local@domain.tld, no spaces, one @.
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -33,9 +34,19 @@ export async function scanPdf(scans: ScanStore, id: string): Promise<PdfFile | n
   return { bytes, fileName: pdfFileName(r.finalUrl, r.scorecard.fetchedAt) };
 }
 
+export interface GateOptions {
+  /** The bucket this request is counted in: `clientKey(req)` (D-78). Absent → the shared bucket. */
+  client?: string;
+}
+
 /**
  * The email gate in front of the PDF (D-35, D-36, D-38): validate, store the lead locally, optionally submit it to
  * HubSpot (flag off by default; a failure is recorded on the lead and never blocks the PDF), then return the PDF.
+ *
+ * Limits (PRD-03 requirement 4): per scan and in total per hour, counted in the database inside the transaction
+ * that inserts the lead; per client address per hour, counted in memory (leads do not record an address) with the
+ * place taken before the first write and given back if the request is then refused. A service built without
+ * `limits` applies only the per-scan one; production passes all three (`resolvePdfLimits`).
  */
 export class LeadService {
   constructor(
@@ -43,24 +54,44 @@ export class LeadService {
     readonly leads: LeadStore,
     private readonly sink: LeadSink | null = hubspotFromEnv(),
     private readonly now: () => Date = () => new Date(),
-    private readonly perHour = LEADS_PER_SCAN_PER_HOUR,
+    private readonly limits: PdfLimits = {},
   ) {}
+
+  private readonly perClient = new WindowCounter(HOUR_MS);
 
   get hubspotEnabled(): boolean {
     return this.sink !== null;
   }
 
-  async requestPdf(scanId: string, rawEmail: unknown, pageUri: string): Promise<GateResult> {
+  async requestPdf(scanId: string, rawEmail: unknown, pageUri: string, opts: GateOptions = {}): Promise<GateResult> {
     const email = normaliseEmail(rawEmail);
     if (!email) return { ok: false, status: 400, error: "enter a valid email address to download the PDF" };
     const scan = await this.scans.get(scanId);
     if (!scan) return { ok: false, status: 404, error: "no such scan" };
     if (scan.expired) return { ok: false, status: 410, error: PDF_GATE_TEXT.expired }; // emptied by retention (PRD-03 requirement 7)
     if (scan.status !== "done" || !scan.report) return { ok: false, status: 409, error: "this scan has not finished, so there is no report to download yet" };
-    const since = new Date(this.now().getTime() - 3_600_000);
-    if ((await this.leads.countSince(scanId, since)) >= this.perHour) return { ok: false, status: 429, error: "too many download requests for this report; try again later" };
-
-    const lead = await this.leads.create(scanId, email);
+    const at = this.now().getTime();
+    const client = opts.client ?? "shared";
+    const perClient = this.limits.perClientPerHour;
+    // Check and take the client's place in one synchronous step, so posts that arrive together cannot all pass.
+    if (perClient !== undefined && this.perClient.count(client, at) >= perClient) return { ok: false, status: 429, error: PDF_GATE_TEXT.limit };
+    const giveBack = perClient !== undefined ? this.perClient.take(client, at) : null;
+    let lead: LeadView;
+    try {
+      const made = await this.leads.createWithinLimits(scanId, email, {
+        since: new Date(at - HOUR_MS),
+        perScan: this.limits.perScanPerHour ?? PDF_PER_SCAN_PER_HOUR,
+        total: this.limits.totalPerHour,
+      });
+      if (made === "scan-limit" || made === "total-limit") {
+        giveBack?.();
+        return { ok: false, status: 429, error: made === "scan-limit" ? PDF_GATE_TEXT.scanLimit : PDF_GATE_TEXT.limit };
+      }
+      lead = made;
+    } catch (e) {
+      giveBack?.();
+      throw e;
+    }
     if (this.sink) {
       const r = await this.sink.submit(email, { pageUri, pageName: `Crawlspace report: ${scan.url}` });
       if (r.status === "sent") {

@@ -32,6 +32,7 @@ export function formatWhen(iso: string | null | undefined): string {
 export const URL_ERRORS = {
   "pdf-email": "Enter a valid email address to download the PDF.",
   "pdf-busy": "Too many download requests for this report; try again later.",
+  "pdf-limit": "Too many download requests; try again later.",
   "pdf-not-ready": "This scan has not finished, so there is no report to download yet.",
   "pdf-expired": "This report has expired; scan the site again.",
   "scan-empty": "Enter a website address.",
@@ -51,11 +52,15 @@ export function urlErrorText(code: string | null | undefined): string | null {
 /** Code for a gate/scan failure (status from the service; message only used to tell refusals apart). */
 /** What the PDF gate answers that it did not answer before PRD-03. Proposed wording; Shane edits (PRD-04). */
 export const PDF_GATE_TEXT = {
+  /** Per scan per hour (D-38): the sentence the gate already used. */
+  scanLimit: "too many download requests for this report; try again later",
+  /** Per client address or in total per hour: "for this report" would not be true. */
+  limit: "too many download requests; try again later",
   expired: "this report has expired; scan the site again",
 } as const;
 
-export function pdfErrorCode(status: number): UrlErrorCode {
-  return status === 400 ? "pdf-email" : status === 429 ? "pdf-busy" : status === 409 ? "pdf-not-ready" : status === 410 ? "pdf-expired" : "failed";
+export function pdfErrorCode(status: number, message?: string): UrlErrorCode {
+  return status === 400 ? "pdf-email" : status === 429 ? (message === PDF_GATE_TEXT.limit ? "pdf-limit" : "pdf-busy") : status === 409 ? "pdf-not-ready" : status === 410 ? "pdf-expired" : "failed";
 }
 
 /**
