@@ -1,14 +1,14 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CrawlRefused, defaultPolicy } from "@/lib/crawl";
 import { fixtureAgents, fixtureExpected, fixtureSnapshot } from "@/lib/fixtures";
-import { RecordedModel } from "@/lib/fixlist";
+import { generateFixList, RecordedModel } from "@/lib/fixlist";
 import { AnthropicModel } from "@/server/anthropic-model";
 import { INJECT_KEY } from "@/server/crawl-options";
 import { openDb, type Db } from "@/server/db";
-import { SAME_URL_REUSE_MS } from "@/server/limits";
+import { SAME_URL_REUSE_MS, SCAN_DEADLINE_MS } from "@/server/limits";
 import { scanSnapshot } from "@/lib/scan";
 import { resolveDeps, ScanService } from "@/server/scan-service";
 import { ScanStore } from "@/server/store";
@@ -267,5 +267,177 @@ describe("same-URL reuse (PRD-03 requirement 3)", () => {
     broken.svc.store.create = realCreate;
     expect((await broken.svc.submit("https://x.test/")).ok).toBe(true);
     await broken.svc.idle();
+  });
+});
+
+// PRD-03 requirements 8 to 10 (acceptance 8 and 9): deadline, failures that are recorded or logged, fixed public categories.
+describe("scan deadline and failure handling (PRD-03 requirements 8-10)", () => {
+  const dbsHere: Db[] = [];
+  afterAll(async () => {
+    for (const db of dbsHere) await db.$disconnect();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const okScan = async () => ({
+    card: scanSnapshot(fixtureSnapshot("good-shop"), { agents: fixtureAgents() }),
+    snapshot: fixtureSnapshot("good-shop"),
+    report: { requests: [], renderEvents: [], skipped: [], notes: [], rendered: true },
+  });
+  function freshStore() {
+    const db = openDb(join(dir, `deadline${n++}.db`));
+    dbsHere.push(db);
+    return new ScanStore(db);
+  }
+
+  it("the deadline is Shane's 10 minutes (D-127)", () => {
+    expect(SCAN_DEADLINE_MS).toBe(600_000);
+    expect(resolveDeps().limits?.deadlineMs).toBe(600_000);
+  });
+
+  it("acceptance 8: a scan that never resolves is failed at the deadline and the next queued scan runs", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const logged: string[] = [];
+    const svc = new ScanService(freshStore(), {
+      crawl: { guard: testGuard },
+      model: null,
+      log: (m) => logged.push(m),
+      scan: (url) => (url.includes("stuck") ? new Promise(() => undefined) : okScan()),
+    });
+    const stuck = await svc.submit("https://stuck.test/");
+    const next = await svc.submit("https://fine.test/");
+    if (!stuck.ok || !next.ok) throw new Error("not accepted");
+    await vi.advanceTimersByTimeAsync(SCAN_DEADLINE_MS - 1);
+    expect((await svc.store.get(stuck.id))!.status).toBe("running");
+    expect((await svc.store.get(next.id))!.status).toBe("queued");
+    await vi.advanceTimersByTimeAsync(1);
+    await svc.idle();
+    const failed = (await svc.store.get(stuck.id))!;
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toBe("scan failed: It took too long and was stopped");
+    expect(failed.finishedAt).not.toBeNull();
+    expect((await svc.store.get(next.id))!.status).toBe("done");
+    expect(logged.some((m) => m.includes(stuck.id) && m.includes("deadline"))).toBe(true);
+  });
+
+  it("a crawl that finishes after its deadline does not overwrite the failure", async () => {
+    let finish: (v: Awaited<ReturnType<typeof okScan>>) => void = () => undefined;
+    const svc = new ScanService(freshStore(), {
+      crawl: { guard: testGuard },
+      model: null,
+      limits: { deadlineMs: 40 },
+      log: () => undefined,
+      scan: () => new Promise((resolve) => (finish = resolve)),
+    });
+    const r = await svc.submit("https://slow.test/");
+    if (!r.ok) throw new Error("not accepted");
+    await svc.idle();
+    expect((await svc.store.get(r.id))!.status).toBe("failed");
+    finish(await okScan());
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const after = (await svc.store.get(r.id))!;
+    expect(after.status).toBe("failed");
+    expect(after.report).toBeNull();
+  });
+
+  it("acceptance 9: an unexpected error is stored and served as a fixed category; its text and stack go to the log only", async () => {
+    const boom = new Error("SQLITE_IOERR: disk I/O error at /app/data/secret-path.db (ECONNRESET 10.1.2.3:5432)");
+    const logged: { m: string; cause: unknown }[] = [];
+    const svc = new ScanService(freshStore(), {
+      crawl: { guard: testGuard },
+      model: null,
+      log: (m, cause) => logged.push({ m, cause }),
+      scan: async () => {
+        throw boom;
+      },
+    });
+    const r = await svc.submit("https://broken.test/");
+    if (!r.ok) throw new Error("not accepted");
+    await svc.idle();
+    const view = (await svc.store.get(r.id))!;
+    expect(view.status).toBe("failed");
+    expect(view.error).toBe("scan failed: Something went wrong on our side");
+    const json = JSON.stringify(view);
+    for (const leak of ["SQLITE", "secret-path", "ECONNRESET", "10.1.2.3", "at ", boom.stack!.split("\n")[1]!.trim()]) expect(json).not.toContain(leak);
+    expect(logged.some((l) => l.cause === boom && l.m.includes(r.id))).toBe(true);
+  });
+
+  it("acceptance 9: a failure stored before this change (raw exception text) is served as the fixed category too", async () => {
+    const store = freshStore();
+    const old = await store.create("https://old.test/");
+    // What main wrote: `scan failed: ${message}`
+    await store.markFailed(old, "scan failed: getaddrinfo ENOTFOUND intranet.corp\n    at GetAddrInfoReqWrap.onlookup (node:dns:71:26)");
+    const view = (await store.get(old))!;
+    expect(view.error).toBe("scan failed: Something went wrong on our side");
+    expect(JSON.stringify(view)).not.toMatch(/ENOTFOUND|intranet|onlookup/);
+    // The crawler's and the guard's own stated reasons, and the restart notice, are still served as written (D-62, D-123)
+    const refused = await store.create("https://closed.test/");
+    await store.markFailed(refused, "refused: robots.txt disallows CrawlspaceBot from /; not scanning");
+    expect((await store.get(refused))!.error).toBe("refused: robots.txt disallows CrawlspaceBot from /; not scanning");
+    await store.create("https://waiting.test/");
+    await store.failInterrupted();
+    expect(JSON.stringify(await store.get(old))).not.toMatch(/ENOTFOUND/);
+  });
+
+  it("GET /api/scans/[id] serves only the fixed category", async () => {
+    const saved = process.env.DATABASE_FILE;
+    const SVC = Symbol.for("crawlspace.scanService");
+    process.env.DATABASE_FILE = join(dir, "public-json", "crawlspace.db");
+    delete (globalThis as Record<symbol, unknown>)[SVC];
+    try {
+      const { getScanService } = await import("@/server/scan-service");
+      const svc = await getScanService();
+      const id = await svc.store.create("https://legacy.test/");
+      await svc.store.markFailed(id, "scan failed: connect ECONNREFUSED 10.0.0.5:443");
+      const { GET } = await import("@/app/api/scans/[id]/route");
+      const res = await GET(new Request(`http://app.local/api/scans/${id}`), { params: Promise.resolve({ id }) });
+      const text = await res.text();
+      expect(JSON.parse(text)).toMatchObject({ status: "failed", error: "scan failed: Something went wrong on our side" });
+      expect(text).not.toMatch(/ECONNREFUSED|10\.0\.0\.5/);
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[SVC];
+      if (saved === undefined) delete process.env.DATABASE_FILE;
+      else process.env.DATABASE_FILE = saved;
+    }
+  });
+
+  it("requirement 9: when the failure cannot be recorded the error is logged, not swallowed, and the queue moves on", async () => {
+    const store = freshStore();
+    const logged: { m: string; cause: unknown }[] = [];
+    const realFail = store.markFailed.bind(store);
+    let breakIt = true;
+    store.markFailed = async (id: string, why: string) => {
+      if (breakIt) throw new Error("database is locked");
+      return realFail(id, why);
+    };
+    const svc = new ScanService(store, {
+      crawl: { guard: testGuard },
+      model: null,
+      log: (m, cause) => logged.push({ m, cause }),
+      scan: (url) => (url.includes("bad") ? Promise.reject(new CrawlRefused("robots.txt returned 503; treating as disallow-all and not scanning")) : okScan()),
+    });
+    const bad = await svc.submit("https://bad.test/");
+    const good = await svc.submit("https://good.test/");
+    if (!bad.ok || !good.ok) throw new Error("not accepted");
+    await svc.idle();
+    breakIt = false;
+    const notRecorded = logged.filter((l) => l.m.includes("could not record") && l.m.includes(bad.id));
+    expect(notRecorded).toHaveLength(2); // one retry, both logged
+    expect((notRecorded[0]!.cause as Error).message).toBe("database is locked");
+    expect((await svc.store.get(good.id))!.status).toBe("done");
+  });
+
+  it("a scan that is already finished is not turned back into a running or failed one", async () => {
+    const store = freshStore();
+    const id = await store.create("https://done.test/");
+    await store.markRunning(id);
+    const { card } = await okScan();
+    await store.markDone(id, card, await generateFixList(card), { pageRequests: 1, assetRequests: 0, blockedBrowserRequests: 0, skipped: [], notes: [] });
+    await store.markRunning(id);
+    await store.markFailed(id, "failed:timeout");
+    const view = (await store.get(id))!;
+    expect(view.status).toBe("done");
+    expect(view.error).toBeNull();
+    expect(view.report).not.toBeNull();
   });
 });

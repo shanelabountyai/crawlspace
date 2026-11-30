@@ -6,7 +6,7 @@ import { injectedDeps } from "./crawl-options";
 import { getDb } from "./db";
 import { hubspotFromEnv } from "./hubspot";
 import { LeadService } from "./lead-service";
-import { HOUR_MS, PRODUCTION_SCAN_LIMITS, QUEUE_LIMIT, WindowCounter, type ScanLimits } from "./limits";
+import { HOUR_MS, PRODUCTION_SCAN_LIMITS, QUEUE_LIMIT, SCAN_DEADLINE_MS, WindowCounter, type ScanLimits } from "./limits";
 import { LeadStore, ScanStore, summariseCrawl } from "./store";
 
 export { QUEUE_LIMIT } from "./limits";
@@ -25,12 +25,14 @@ export interface ScanServiceDeps {
   crawl?: Pick<CrawlOptions, "guard" | "render" | "renderer">;
   model?: FixListModel | null;
   queueLimit?: number;
-  /** Hourly limits and same-URL reuse (PRD-03). Absent → none: production always passes them (`resolveDeps`). */
+  /** Hourly limits, same-URL reuse and the deadline (PRD-03). Absent → no hourly limit, no reuse, the default deadline. */
   limits?: ScanLimits;
   /** Milliseconds, for the limit windows (tests). */
   now?: () => number;
   /** The scanner (tests inject one that needs no site, or never finishes). */
   scan?: typeof scanUrl;
+  /** Where failures are logged with their real cause; the cause never goes into the stored, public error (SEC-9). */
+  log?: (message: string, cause?: unknown) => void;
 }
 
 /** The bucket of a request whose address is unknown; the same word operator sign-in uses (D-78). */
@@ -39,10 +41,6 @@ const ALL = "all";
 
 /** A scan recently started for an address. `id` is a promise so submits that arrive while the row is being written wait for the same one. */
 type Recent = { at: number; id: Promise<string>; scanId?: string };
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
 
 /**
  * Web scans. Same path as the CLI: normaliseStartUrl + assertAllowed (SSRF guard) up front, then scanUrl
@@ -67,6 +65,10 @@ export class ScanService {
 
   private now(): number {
     return (this.deps.now ?? Date.now)();
+  }
+
+  private log(message: string, cause?: unknown): void {
+    (this.deps.log ?? ((m, c) => (c === undefined ? console.error(m) : console.error(m, c))))(message, cause);
   }
 
   async submit(input: unknown, opts: SubmitOptions = {}): Promise<SubmitResult> {
@@ -133,16 +135,61 @@ export class ScanService {
     if (this.recent.get(url)?.scanId === id) this.recent.delete(url);
   }
 
+  /**
+   * Record a failure. An error here is logged, never swallowed (requirement 9); after one more try the row is left as
+   * it is, and the scan page stops waiting for it on its own clock (SCAN_STALE_GRACE_MS).
+   */
+  private async fail(id: string, url: string, why: string): Promise<void> {
+    this.forget(id, url);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await this.store.markFailed(id, why);
+        return;
+      } catch (e) {
+        this.log(`crawlspace: could not record that scan ${id} failed (attempt ${attempt} of 2)`, e);
+      }
+    }
+  }
+
+  /**
+   * One scan, with an overall deadline (requirement 8): when it passes, the scan is failed with a fixed reason and the
+   * queue moves on. The crawl itself cannot be cancelled from here; it runs out on its own timeouts (about 6 minutes
+   * at worst) and whatever it returns after the deadline is dropped.
+   */
   private async run(id: string, url: string): Promise<void> {
-    try {
+    const deadlineMs = this.deps.limits?.deadlineMs ?? SCAN_DEADLINE_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let late = false;
+    const deadline = new Promise<"deadline">((resolve) => {
+      timer = setTimeout(() => resolve("deadline"), deadlineMs);
+    });
+    const work = (async () => {
       await this.store.markRunning(id);
       const { card, report } = await (this.deps.scan ?? scanUrl)(url, { ...(this.deps.crawl ?? {}) });
       const fixList = await generateFixList(card, { model: this.deps.model ?? null });
+      if (late) return "late" as const;
       await this.store.markDone(id, card, fixList, summariseCrawl(report));
+      return "done" as const;
+    })();
+    try {
+      const outcome = await Promise.race([work, deadline]);
+      if (outcome === "deadline") {
+        late = true;
+        work.catch((e: unknown) => this.log(`crawlspace: scan ${id} failed after its deadline`, e));
+        this.log(`crawlspace: scan ${id} passed the ${deadlineMs} ms deadline and was stopped`);
+        await this.fail(id, url, "failed:timeout");
+      }
     } catch (e) {
-      const why = e instanceof CrawlRefused || e instanceof SsrfError ? `refused: ${message(e)}` : `scan failed: ${message(e)}`;
-      this.forget(id, url);
-      await this.store.markFailed(id, why).catch(() => undefined);
+      if (e instanceof CrawlRefused || e instanceof SsrfError) {
+        // The crawler's and the guard's own stated reasons (D-62, D-123): stored and shown as written.
+        await this.fail(id, url, `refused: ${e.message}`);
+      } else {
+        // Anything else is unexpected: a fixed category is stored, the real text goes to the server log only (SEC-9).
+        this.log(`crawlspace: scan ${id} failed`, e);
+        await this.fail(id, url, "failed:internal");
+      }
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

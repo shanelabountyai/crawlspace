@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { CrawlReport } from "@/lib/crawl";
 import type { FixList } from "@/lib/fixlist";
+import { publicScanError } from "@/lib/report/words";
 import type { Scorecard } from "@/lib/scan";
 import type { Db } from "./db";
 
@@ -72,8 +73,9 @@ export class ScanStore {
     return id;
   }
 
+  /** Only a queued scan starts: one that was failed at its deadline, or finished, is not turned back (PRD-03 requirement 8). */
   async markRunning(id: string): Promise<void> {
-    await this.db.scan.update({ where: { id }, data: { status: "running", startedAt: this.now() } });
+    await this.db.scan.updateMany({ where: { id, status: "queued" }, data: { status: "running", startedAt: this.now() } });
   }
 
   async markDone(id: string, card: Scorecard, fixList: FixList, crawl: CrawlSummary): Promise<void> {
@@ -92,8 +94,12 @@ export class ScanStore {
     ]);
   }
 
+  /**
+   * `error` is "refused: <the crawler's or the guard's stated reason>" or "failed:<code>" (`SCAN_FAILURE_TEXT`); what
+   * is served in public goes through `publicScanError` on the way out. A finished scan is left alone.
+   */
   async markFailed(id: string, error: string): Promise<void> {
-    await this.db.scan.update({ where: { id }, data: { status: "failed", error: error.slice(0, 2000), finishedAt: this.now() } });
+    await this.db.scan.updateMany({ where: { id, status: { in: ["queued", "running"] } }, data: { status: "failed", error: error.slice(0, 2000), finishedAt: this.now() } });
   }
 
   /** On startup: scans left queued or running by a previous process will never finish (D-29). */
@@ -114,7 +120,7 @@ export class ScanStore {
       id: s.id,
       url: s.url,
       status: s.status as ScanStatus,
-      error: s.error,
+      error: publicScanError(s.error), // never raw exception text (review 2026-11-20, SEC-9)
       createdAt: s.createdAt.toISOString(),
       startedAt: iso(s.startedAt),
       finishedAt: iso(s.finishedAt),

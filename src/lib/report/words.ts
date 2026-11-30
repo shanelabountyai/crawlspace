@@ -62,6 +62,30 @@ export const SCAN_LIMIT_TEXT = {
   hourly: "the scanner has reached its hourly limit for new scans; try again later",
 } as const;
 
+/**
+ * Public failure categories (PRD-03 requirement 10; review 2026-11-20, SEC-9). A scan that fails for a reason the
+ * crawler did not state itself is stored as `failed:<code>` and shown as one of these fixed sentences; the real error
+ * text goes to the server log only. Short proposed wording; Shane edits (PRD-04 requirement 10).
+ */
+export const SCAN_FAILURE_TEXT = {
+  timeout: "It took too long and was stopped",
+  internal: "Something went wrong on our side",
+} as const;
+export type ScanFailureCode = keyof typeof SCAN_FAILURE_TEXT;
+
+/**
+ * What a stored scan error may say in public. Kept as written: the crawler's and the guard's own reasons
+ * ("refused: …", D-62, D-123) and the restart notice ("interrupted: …"). Everything else, including raw exception
+ * text stored by earlier versions, becomes a fixed category.
+ */
+export function publicScanError(stored: string | null): string | null {
+  if (stored === null) return null;
+  if (/^(refused|interrupted): /.test(stored)) return stored;
+  const code = /^failed:([a-z]+)$/.exec(stored)?.[1];
+  const text = (SCAN_FAILURE_TEXT as Record<string, string>)[code ?? ""] ?? SCAN_FAILURE_TEXT.internal;
+  return `scan failed: ${text}`;
+}
+
 export function scanErrorCode(status: number, message: string): UrlErrorCode {
   if (status === 429) return message === SCAN_LIMIT_TEXT.hourly ? "scan-hourly" : "scan-busy";
   if (/^refused:/i.test(message)) return "scan-refused";
