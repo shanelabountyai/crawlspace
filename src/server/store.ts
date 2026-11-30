@@ -39,6 +39,8 @@ export interface ScanView {
   startedAt: string | null;
   finishedAt: string | null;
   report: ReportView | null;
+  /** True when this scan finished with a report that has since been emptied (older than REPORT_RETENTION_DAYS). */
+  expired: boolean;
 }
 
 export function summariseCrawl(report: CrawlReport): CrawlSummary {
@@ -156,10 +158,29 @@ export class ScanStore {
     return r.count;
   }
 
+  /**
+   * Retention (PRD-03 requirement 7, D-131): empty the scorecard, fix list and crawl summary of every report whose scan
+   * was created before `olderThan`. The scan row (site, status, dates), the report's score columns and all leads stay,
+   * so operator history is kept (D-40). An emptied report reads as `expired`. Needs no schema change: the three
+   * columns hold "" instead of JSON. Safe to run again, and on rows written by any earlier version. Returns how many
+   * reports were emptied. SQLite reuses the freed pages; the file itself does not shrink.
+   */
+  async pruneReports(olderThan: Date): Promise<number> {
+    let pruned = 0;
+    for (;;) {
+      const batch = await this.db.report.findMany({ where: { scorecard: { not: "" }, scan: { createdAt: { lt: olderThan } } }, select: { scanId: true }, take: 200 });
+      if (batch.length === 0) return pruned;
+      const r = await this.db.report.updateMany({ where: { scanId: { in: batch.map((b) => b.scanId) } }, data: { scorecard: "", fixList: "", crawl: "" } });
+      pruned += r.count;
+      if (r.count === 0) return pruned; // nothing changed: do not loop on rows that cannot be updated
+    }
+  }
+
   async get(id: string): Promise<ScanView | null> {
     if (!SCAN_ID_RE.test(id)) return null;
     const s = await this.db.scan.findUnique({ where: { id }, include: { report: true } });
     if (!s) return null;
+    const expired = !!s.report && s.report.scorecard === "";
     const iso = (d: Date | null) => (d ? d.toISOString() : null);
     return {
       id: s.id,
@@ -169,7 +190,8 @@ export class ScanStore {
       createdAt: s.createdAt.toISOString(),
       startedAt: iso(s.startedAt),
       finishedAt: iso(s.finishedAt),
-      report: s.report
+      expired,
+      report: s.report && !expired
         ? {
             finalUrl: s.report.finalUrl,
             siteType: s.report.siteType,
@@ -207,6 +229,8 @@ export interface ScanListItem {
   overall: number | null;
   categories: Record<string, number | null> | null;
   leadCount: number;
+  /** The report's blobs were emptied by retention; the score is still known. */
+  expired: boolean;
 }
 
 /** Leads left at the PDF gate (D-36). */
@@ -248,7 +272,8 @@ export async function listScans(db: Db, limit = 200): Promise<ScanListItem[]> {
   });
   return rows.map((s) => {
     let categories: Record<string, number | null> | null = null;
-    if (s.report) {
+    const expired = !!s.report && s.report.scorecard === "";
+    if (s.report && !expired) {
       try {
         categories = (JSON.parse(s.report.scorecard) as Scorecard).categories;
       } catch {
@@ -264,6 +289,7 @@ export async function listScans(db: Db, limit = 200): Promise<ScanListItem[]> {
       overall: s.report?.overall ?? null,
       categories,
       leadCount: s._count.leads,
+      expired,
     };
   });
 }

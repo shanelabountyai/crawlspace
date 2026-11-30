@@ -6,7 +6,7 @@ import { injectedDeps } from "./crawl-options";
 import { getDb } from "./db";
 import { hubspotFromEnv } from "./hubspot";
 import { LeadService } from "./lead-service";
-import { HOUR_MS, PRODUCTION_SCAN_LIMITS, QUEUE_LIMIT, SCAN_DEADLINE_MS, WindowCounter, type ScanLimits } from "./limits";
+import { HOUR_MS, PRODUCTION_SCAN_LIMITS, PRUNE_EVERY_MS, QUEUE_LIMIT, REPORT_RETENTION_DAYS, SCAN_DEADLINE_MS, WindowCounter, type ScanLimits } from "./limits";
 import { clipScorecard, LeadStore, ScanStore, summariseCrawl } from "./store";
 
 export { QUEUE_LIMIT } from "./limits";
@@ -60,6 +60,7 @@ export class ScanService {
   private readonly perClient = new WindowCounter(HOUR_MS);
   private readonly total = new WindowCounter(HOUR_MS);
   private readonly recent = new Map<string, Recent>();
+  private lastPrune = Number.NEGATIVE_INFINITY;
 
   constructor(readonly store: ScanStore, private readonly deps: ScanServiceDeps = {}) {}
 
@@ -193,6 +194,26 @@ export class ScanService {
       }
     } finally {
       clearTimeout(timer);
+      await this.prune();
+    }
+  }
+
+  /**
+   * Retention (requirement 7): empty reports older than REPORT_RETENTION_DAYS. Runs at start-up (`getScanService`) and
+   * after a scan, at most once every PRUNE_EVERY_MS; no timer is kept. Never throws: a failed prune is logged and tried
+   * again next time. The age is measured on the wall clock; `deps.now` only spaces the runs.
+   */
+  async prune(): Promise<number> {
+    const now = this.now();
+    if (now - this.lastPrune < PRUNE_EVERY_MS) return 0;
+    this.lastPrune = now;
+    try {
+      const n = await this.store.pruneReports(new Date(Date.now() - REPORT_RETENTION_DAYS * 24 * HOUR_MS));
+      if (n > 0) this.log(`crawlspace: emptied ${n} report(s) older than ${REPORT_RETENTION_DAYS} days; the scan rows and leads are kept`);
+      return n;
+    } catch (e) {
+      this.log("crawlspace: could not prune old reports", e);
+      return 0;
     }
   }
 }
@@ -218,7 +239,9 @@ export function getScanService(): Promise<ScanService> {
   g[KEY] ??= (async () => {
     const store = new ScanStore(getDb());
     await store.failInterrupted();
-    return new ScanService(store, resolveDeps());
+    const svc = new ScanService(store, resolveDeps());
+    await svc.prune(); // reports past the retention age (PRD-03 requirement 7); logged, never fatal
+    return svc;
   })().catch((e: unknown) => {
     delete g[KEY]; // retry on the next request instead of failing until a restart (review 2026-11-20, CQ-6)
     throw e;

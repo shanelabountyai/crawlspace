@@ -33,6 +33,7 @@ export const URL_ERRORS = {
   "pdf-email": "Enter a valid email address to download the PDF.",
   "pdf-busy": "Too many download requests for this report; try again later.",
   "pdf-not-ready": "This scan has not finished, so there is no report to download yet.",
+  "pdf-expired": "This report has expired; scan the site again.",
   "scan-empty": "Enter a website address.",
   "scan-long": "That address is too long.",
   "scan-refused": "We only scan public websites at http:// or https:// addresses, so we didn't connect to that one.",
@@ -48,8 +49,13 @@ export function urlErrorText(code: string | null | undefined): string | null {
 }
 
 /** Code for a gate/scan failure (status from the service; message only used to tell refusals apart). */
+/** What the PDF gate answers that it did not answer before PRD-03. Proposed wording; Shane edits (PRD-04). */
+export const PDF_GATE_TEXT = {
+  expired: "this report has expired; scan the site again",
+} as const;
+
 export function pdfErrorCode(status: number): UrlErrorCode {
-  return status === 400 ? "pdf-email" : status === 429 ? "pdf-busy" : status === 409 ? "pdf-not-ready" : "failed";
+  return status === 400 ? "pdf-email" : status === 429 ? "pdf-busy" : status === 409 ? "pdf-not-ready" : status === 410 ? "pdf-expired" : "failed";
 }
 
 /**
