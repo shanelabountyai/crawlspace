@@ -55,12 +55,16 @@ function urlsInText(text: string): string[] {
 }
 
 /**
- * URLs in prose that are not absolute http(s) URLs, looked for after the absolute ones have been taken out. The text
- * is first put in compatibility form (NFKC: a fullwidth or ideographic full stop becomes ".") and invisible
- * characters are removed, so a host cannot be disguised with them.
+ * The text every pattern below is run on: compatibility form (NFKC: fullwidth letters and stops become plain ones),
+ * invisible characters removed, and the other dots a browser reads as "." made plain, so neither a host nor a scheme
+ * can be disguised ("https:<zero-width space>//…" is read as the https URL it is, and checked against the evidence).
  */
-function schemelessUrlsInText(text: string): string[] {
-  const plain = text.normalize("NFKC").replace(INVISIBLE, "").replace(/[\u3002\uff0e\uff61]/g, "."); // the dots a browser also reads as "."
+function plainText(text: string): string {
+  return text.normalize("NFKC").replace(INVISIBLE, "").replace(/[\u3002\uff0e\uff61]/g, ".");
+}
+
+/** URLs in (already plain) prose that are not absolute http(s) URLs, looked for after the absolute ones have been taken out. */
+function schemelessUrlsInText(plain: string): string[] {
   const other = plain.match(OTHER_SCHEME_IN_TEXT) ?? [];
   const rest = plain.replace(OTHER_SCHEME_IN_TEXT, " ").replace(URL_IN_TEXT, " ");
   return [...other, ...(rest.match(PROTOCOL_RELATIVE_IN_TEXT) ?? []), ...(rest.replace(PROTOCOL_RELATIVE_IN_TEXT, " ").match(SCHEMELESS_IN_TEXT) ?? [])];
@@ -93,7 +97,7 @@ export function validateFixes(raw: readonly unknown[], inputs: readonly FixInput
     const checkId = fix.checkId.trim();
     if (!ids.has(checkId)) return drop("unknown-check", `fix #${idx + 1} cites check "${checkId}", which is not a failed or partial check in this scan`);
 
-    const text = [fix.title, fix.why, fix.how].join("\n");
+    const text = plainText([fix.title, fix.why, fix.how].join("\n"));
     const cited = [...fix.evidenceUrls, ...urlsInText(text)];
     for (const u of cited) {
       const n = normaliseUrl(u);
