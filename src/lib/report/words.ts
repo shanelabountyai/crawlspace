@@ -107,6 +107,51 @@ export const SCAN_FAILURE_TEXT = {
 } as const;
 export type ScanFailureCode = keyof typeof SCAN_FAILURE_TEXT;
 
+/** The causes a stated reason or a crawl note may name in public (review of PRD-03, D-136). Proposed wording; Shane edits (PRD-04). */
+export const PUBLIC_CAUSES = {
+  notFound: "the address could not be found",
+  timeout: "no answer in time",
+  refused: "the connection was refused",
+  closed: "the connection was closed",
+  tls: "the secure connection failed",
+  redirects: "too many redirects",
+  other: "an unexpected error",
+} as const;
+
+/** Sentences the SSRF guard and the crawler write themselves; they are shown as written (D-62, D-123). */
+const AUTHORED_CAUSE = /private, loopback, link-local or reserved|is not allowed|are not allowed|not a valid URL|has no addresses|redirect loop between robots\.txt files|page budget used up/;
+
+/**
+ * The crawler's reasons and notes sometimes end in the message of whatever error was thrown (a network error, but
+ * equally a bug's "Cannot read properties of undefined" or a path from the browser launcher). In public that tail is
+ * replaced by one of a closed set of causes; the guard's own sentences pass through. Applying it twice changes nothing.
+ */
+export function publicCause(raw: string): string {
+  if ((Object.values(PUBLIC_CAUSES) as string[]).includes(raw) || AUTHORED_CAUSE.test(raw)) return raw;
+  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo|could not resolve/i.test(raw)) return PUBLIC_CAUSES.notFound;
+  if (/too many redirects/i.test(raw)) return PUBLIC_CAUSES.redirects;
+  if (/timeout|timed out|ETIMEDOUT|aborted/i.test(raw)) return PUBLIC_CAUSES.timeout;
+  if (/ECONNREFUSED/.test(raw)) return PUBLIC_CAUSES.refused;
+  if (/ECONNRESET|EPIPE|socket hang up|other side closed|premature close/i.test(raw)) return PUBLIC_CAUSES.closed;
+  if (/certificate|CERT_|\bSSL\b|\bTLS\b/i.test(raw)) return PUBLIC_CAUSES.tls;
+  return PUBLIC_CAUSES.other;
+}
+
+/**
+ * One stated reason or crawl note, safe to show: the lead-in is kept, an embedded raw cause is replaced
+ * (`publicCause`). The three shapes are the crawler's own: "… failed: <cause>", "… failed, using raw HTML: <cause>",
+ * "… could not be read (<cause>); …", and the guard's "could not resolve <host>: <cause>".
+ */
+export function publicReason(text: string): string {
+  const read = /^([\s\S]*? could not be read \()([\s\S]*)(\); treating as disallow-all and not scanning)$/.exec(text);
+  if (read) return `${read[1]}${publicCause(read[2]!)}${read[3]}`;
+  const resolve = /^(could not resolve [^:\s]+): [\s\S]*$/.exec(text);
+  if (resolve) return resolve[1]!;
+  const failed = /^([\s\S]*? failed(?:, using raw HTML)?: )([\s\S]+)$/.exec(text);
+  if (failed) return `${failed[1]}${publicCause(failed[2]!)}`;
+  return text;
+}
+
 /**
  * What a stored scan error may say in public. Kept as written: the crawler's and the guard's own reasons
  * ("refused: …", D-62, D-123) and the restart notice ("interrupted: …"). Everything else, including raw exception
@@ -114,7 +159,8 @@ export type ScanFailureCode = keyof typeof SCAN_FAILURE_TEXT;
  */
 export function publicScanError(stored: string | null): string | null {
   if (stored === null) return null;
-  if (/^(refused|interrupted): /.test(stored)) return stored;
+  if (/^interrupted: /.test(stored)) return stored;
+  if (/^refused: /.test(stored)) return `refused: ${publicReason(stored.slice("refused: ".length))}`;
   const code = /^failed:([a-z]+)$/.exec(stored)?.[1];
   const text = (SCAN_FAILURE_TEXT as Record<string, string>)[code ?? ""] ?? SCAN_FAILURE_TEXT.internal;
   return `scan failed: ${text}`;

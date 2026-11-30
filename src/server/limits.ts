@@ -15,8 +15,11 @@ export const SCANS_PER_HOUR_TOTAL = 60;
 /** A submit for an address that was queued, running or finished this recently gets the existing scan instead of a new crawl. */
 export const SAME_URL_REUSE_MS = 10 * 60_000;
 /**
- * A scan still unfinished after this long is failed and the queue moves on. The crawler's own worst case is about
- * 6 minutes: MAX_PAGES 15 x (REQUEST_TIMEOUT_MS 10 s + RENDER_TIMEOUT_MS 15 s).
+ * A scan still unfinished after this long is failed and the queue moves on. The estimate behind the number was about
+ * 6 minutes for the crawler's worst case (MAX_PAGES 15 x (REQUEST_TIMEOUT_MS 10 s + RENDER_TIMEOUT_MS 15 s)). Read
+ * more closely (review, D-136) a request may take 20 s (the fetcher's own cap is twice the timeout), pages are a
+ * second apart and the model call adds up to 20 s, so a site that answers as slowly as it is allowed could take 9
+ * to 10 minutes. Not measured.
  */
 export const SCAN_DEADLINE_MS = 10 * 60_000;
 /** How long past its deadline a scan may still show as running before the page stops waiting for it. */

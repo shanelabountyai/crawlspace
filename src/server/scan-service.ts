@@ -1,6 +1,6 @@
 import { assertAllowed, CrawlRefused, normaliseStartUrl, scanUrl, SsrfError, type CrawlOptions } from "@/lib/crawl";
 import { generateFixList, type FixListModel } from "@/lib/fixlist";
-import { SCAN_LIMIT_TEXT } from "@/lib/report/words";
+import { publicReason, SCAN_LIMIT_TEXT } from "@/lib/report/words";
 import { modelFromEnv } from "./anthropic-model";
 import { injectedDeps } from "./crawl-options";
 import { getDb } from "./db";
@@ -80,7 +80,7 @@ export class ScanService {
       url = normaliseStartUrl(input);
       await assertAllowed(url, this.deps.crawl?.guard); // CS-03: refused before any row, queue slot or connection
     } catch (e) {
-      if (e instanceof SsrfError) return { ok: false, status: 400, error: `refused: ${e.message}` };
+      if (e instanceof SsrfError) return { ok: false, status: 400, error: `refused: ${publicReason(e.message)}` };
       throw e;
     }
     const limits = opts.operator ? {} : (this.deps.limits ?? {});
@@ -120,7 +120,10 @@ export class ScanService {
       throw e;
     }
     entry.scanId = id;
-    this.chain = this.chain.then(() => this.run(id, url)).finally(() => {
+    this.chain = this.chain
+      .then(() => this.run(id, url))
+      .catch((e: unknown) => this.log(`crawlspace: scan ${id} ended with an error nothing handled`, e)) // keeps the queue alive
+      .finally(() => {
       this.pending--;
     });
     return { ok: true, id, url };
@@ -171,6 +174,7 @@ export class ScanService {
       // Clipped before the fix list is written, so templates and the model prompt are built from bounded evidence
       // (requirement 6); the scores are final by now and are not recomputed.
       const clipped = clipScorecard(card);
+      if (late) return "late" as const; // stopped at its deadline: no model call for a result that will be dropped
       const fixList = await generateFixList(clipped, { model: this.deps.model ?? null });
       if (late) return "late" as const;
       await this.store.markDone(id, clipped, fixList, summariseCrawl(report));
@@ -186,8 +190,11 @@ export class ScanService {
       }
     } catch (e) {
       if (e instanceof CrawlRefused || e instanceof SsrfError) {
-        // The crawler's and the guard's own stated reasons (D-62, D-123): stored and shown as written.
-        await this.fail(id, url, `refused: ${e.message}`);
+        // The crawler's and the guard's own stated reasons (D-62, D-123): stored and shown as written, except that a
+        // raw error message at the end of one is replaced by a fixed cause and logged instead (D-136).
+        const reason = publicReason(e.message);
+        if (reason !== e.message) this.log(`crawlspace: scan ${id} was stopped`, e);
+        await this.fail(id, url, `refused: ${reason}`);
       } else {
         // Anything else is unexpected: a fixed category is stored, the real text goes to the server log only (SEC-9).
         this.log(`crawlspace: scan ${id} failed`, e);

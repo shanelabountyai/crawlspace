@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { CrawlReport } from "@/lib/crawl";
 import type { FixList } from "@/lib/fixlist";
-import { publicScanError } from "@/lib/report/words";
+import { publicReason, publicScanError } from "@/lib/report/words";
 import type { Scorecard } from "@/lib/scan";
 import type { Db } from "./db";
 import { EVIDENCE_DETAIL_MAX_CHARS, EVIDENCE_ITEMS_MAX_PER_CHECK, FIX_TEXT_MAX_CHARS } from "./limits";
@@ -54,46 +54,80 @@ export function summariseCrawl(report: CrawlReport): CrawlSummary {
   };
 }
 
-/** At most `max` characters; a cut text ends in "…" so a reader can tell. */
+/** At most `max` characters; a cut text ends in "…" so a reader can tell. Never cuts a surrogate pair in half. */
 export function clipText(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  if (text.length <= max) return text;
+  let end = max - 1;
+  const last = text.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end--;
+  return `${text.slice(0, end)}…`;
+}
+
+const MORE_EVIDENCE = /^\d+ more items like these were found and not kept$/;
+const MORE_SKIPPED = /^\d+ more were skipped and not kept$/;
+const MORE_NOTES = /^\d+ more notes were not kept$/;
+
+/** The first `max` items plus one closing item that counts the rest. A list already closed that way is left as it is, so clipping twice equals clipping once. */
+function capList<T>(items: T[], max: number, isClosing: (item: T) => boolean, closing: (more: number) => T): T[] {
+  if (items.length <= max) return items;
+  if (items.length === max + 1 && isClosing(items[max]!)) return items;
+  return [...items.slice(0, max), closing(items.length - max)];
 }
 
 /**
  * Bound what one scan can put in the database (PRD-03 requirement 6; review 2026-11-20, CQ-5): a site decides how
- * long its headings, field names and error texts are, and all of them are quoted in evidence. Works on copies, after
- * the engine has scored: status, weight, score and category totals are passed through untouched (CS-01, CS-05).
+ * long its headings, field names, URLs and error texts are and how many findings a page has, and all of them are
+ * quoted in evidence. Works on copies, after the engine has scored: status, weight, score and category totals are
+ * passed through untouched (CS-01, CS-05).
  */
 export function clipScorecard(card: Scorecard): Scorecard {
+  const max = EVIDENCE_DETAIL_MAX_CHARS;
   return {
     ...card,
-    checks: card.checks.map((c) => {
-      const kept = c.evidence.slice(0, EVIDENCE_ITEMS_MAX_PER_CHECK).map((e) => ({
+    checks: card.checks.map((c) => ({
+      ...c,
+      evidence: capList(
+        c.evidence,
+        EVIDENCE_ITEMS_MAX_PER_CHECK,
+        (e) => e.url === undefined && MORE_EVIDENCE.test(e.detail),
+        (more) => ({ detail: `${more} more items like these were found and not kept` }),
+      ).map((e) => ({
         ...e,
-        detail: clipText(e.detail, EVIDENCE_DETAIL_MAX_CHARS),
-        ...(e.selector === undefined ? {} : { selector: clipText(e.selector, EVIDENCE_DETAIL_MAX_CHARS) }),
-      }));
-      const more = c.evidence.length - kept.length;
-      if (more > 0) kept.push({ detail: `${more} more items like these were found and not kept` });
-      return { ...c, evidence: kept };
-    }),
+        detail: clipText(e.detail, max),
+        ...(e.url === undefined ? {} : { url: clipText(e.url, max) }),
+        ...(e.selector === undefined ? {} : { selector: clipText(e.selector, max) }),
+      })),
+    })),
   };
 }
 
 export function clipFixList(fixList: FixList): FixList {
   return {
     ...fixList,
-    items: fixList.items.map((f) => ({ ...f, title: clipText(f.title, FIX_TEXT_MAX_CHARS), why: clipText(f.why, FIX_TEXT_MAX_CHARS), how: clipText(f.how, FIX_TEXT_MAX_CHARS) })),
-    dropped: { ...fixList.dropped, items: fixList.dropped.items.map((d) => ({ ...d, detail: clipText(d.detail, EVIDENCE_DETAIL_MAX_CHARS) })) },
+    items: fixList.items.map((f) => ({
+      ...f,
+      title: clipText(f.title, FIX_TEXT_MAX_CHARS),
+      why: clipText(f.why, FIX_TEXT_MAX_CHARS),
+      how: clipText(f.how, FIX_TEXT_MAX_CHARS),
+      evidenceUrls: f.evidenceUrls.slice(0, EVIDENCE_ITEMS_MAX_PER_CHECK).map((u) => clipText(u, EVIDENCE_DETAIL_MAX_CHARS)),
+    })),
+    dropped: { ...fixList.dropped, items: fixList.dropped.items.slice(0, EVIDENCE_ITEMS_MAX_PER_CHECK).map((d) => ({ ...d, detail: clipText(d.detail, EVIDENCE_DETAIL_MAX_CHARS) })) },
     ...(fixList.note === undefined ? {} : { note: clipText(fixList.note, EVIDENCE_DETAIL_MAX_CHARS) }),
   };
 }
 
+/** Also where a note's raw error tail becomes a fixed cause (`publicReason`), so it is neither stored nor served. */
 export function clipCrawl(crawl: CrawlSummary): CrawlSummary {
+  const max = EVIDENCE_DETAIL_MAX_CHARS;
   return {
     ...crawl,
-    skipped: crawl.skipped.map((s) => ({ url: clipText(s.url, EVIDENCE_DETAIL_MAX_CHARS), reason: clipText(s.reason, EVIDENCE_DETAIL_MAX_CHARS) })),
-    notes: crawl.notes.map((n) => clipText(n, EVIDENCE_DETAIL_MAX_CHARS)),
+    skipped: capList(
+      crawl.skipped,
+      EVIDENCE_ITEMS_MAX_PER_CHECK,
+      (s) => s.url === "" && MORE_SKIPPED.test(s.reason),
+      (more) => ({ url: "", reason: `${more} more were skipped and not kept` }),
+    ).map((s) => ({ url: clipText(s.url, max), reason: clipText(publicReason(s.reason), max) })),
+    notes: capList(crawl.notes, EVIDENCE_ITEMS_MAX_PER_CHECK, (n) => MORE_NOTES.test(n), (more) => `${more} more notes were not kept`).map((n) => clipText(publicReason(n), max)),
   };
 }
 
@@ -199,7 +233,7 @@ export class ScanStore {
             overall: s.report.overall,
             scorecard: JSON.parse(s.report.scorecard) as Scorecard,
             fixList: JSON.parse(s.report.fixList) as FixList,
-            crawl: JSON.parse(s.report.crawl) as CrawlSummary,
+            crawl: clipCrawl(JSON.parse(s.report.crawl) as CrawlSummary), // rows stored before PRD-03 may hold raw error tails
           }
         : null,
     };
