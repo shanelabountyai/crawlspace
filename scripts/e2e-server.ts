@@ -28,6 +28,11 @@ async function main() {
     crawl: { guard: testGuard },
     // A recorded reply with one invented check, one invented URL and one passing check named in prose.
     model: RecordedModel.fromFixture("walled-shop.invented.json", { origin: base("walledshop.test") }),
+    // The specs and the demo start dozens of scans and PDF downloads from 127.0.0.1 within minutes and expect a new
+    // scan each time, so the hourly limits are raised and same-URL reuse is off here (PRD-03). In process only: no
+    // environment variable or request can do this in production. The limits themselves are tested in tests/server/.
+    scanLimits: { perClientPerHour: 10_000, totalPerHour: 10_000, reuseWindowMs: 0 },
+    pdfLimits: { perClientPerHour: 10_000, totalPerHour: 10_000 },
   };
   (globalThis as Record<symbol, unknown>)[INJECT_KEY] = deps;
   process.env.DATABASE_FILE = join(mkdtempSync(join(tmpdir(), "cs-e2e-")), "e2e.db");

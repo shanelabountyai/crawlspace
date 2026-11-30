@@ -25,6 +25,24 @@ export function formatWhen(iso: string | null | undefined): string {
   return `${new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d)} UTC`;
 }
 
+/** Days a report is kept (PRD-03 requirement 7). The number itself lives in src/server/limits.ts; a test keeps the two equal. */
+const RETENTION_DAYS_IN_WORDS = 90;
+
+/**
+ * The two end states of a scan page that are not errors (PRD-03 requirements 7 and 9). Short proposed wording;
+ * Shane edits (PRD-04).
+ */
+export const SCAN_SCREEN_TEXT = {
+  expired: {
+    title: "This report has expired",
+    body: `Reports are kept for ${RETENTION_DAYS_IN_WORDS} days. Scan the site again to get a new one.`,
+  },
+  stale: {
+    title: "This scan did not finish",
+    body: "It stopped before a report was made, so there is nothing to show. Scan the site again.",
+  },
+} as const;
+
 /**
  * Error codes for messages that travel in a URL after a no-JS form post (D-61). Pages show only these fixed
  * sentences, so nobody can put their own words on a branded page through a link.

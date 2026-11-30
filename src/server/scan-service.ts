@@ -166,7 +166,8 @@ export class ScanService {
     });
     const work = (async () => {
       await this.store.markRunning(id);
-      const { card, report } = await (this.deps.scan ?? scanUrl)(url, { ...(this.deps.crawl ?? {}) });
+      // Production has no `deps.scan`: the one scanner, scanUrl, as for the CLI (tests/unit/single-path.test.ts)
+      const { card, report } = this.deps.scan ? await this.deps.scan(url, { ...(this.deps.crawl ?? {}) }) : await scanUrl(url, { ...(this.deps.crawl ?? {}) });
       // Clipped before the fix list is written, so templates and the model prompt are built from bounded evidence
       // (requirement 6); the scores are final by now and are not recomputed.
       const clipped = clipScorecard(card);

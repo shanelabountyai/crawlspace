@@ -8,11 +8,17 @@ import { withBasePath } from "@/lib/base-path";
  * Scan progress (Progress.dc.html, ScanOutcomes.dc.html). Polls the scan until it is done or failed, then re-renders
  * the server page. The app does not record pages while a scan runs (D-29), so the bar is indeterminate (D-50).
  */
-export function ScanProgress({ id, status, host }: { id: string; status: "queued" | "running"; host: string }) {
+export function ScanProgress({ id, status, host, giveUpInMs }: { id: string; status: "queued" | "running"; host: string; giveUpInMs?: number }) {
   const router = useRouter();
   useEffect(() => {
     let stop = false;
+    // After the scan's deadline the server shows it as not finished; one last refresh, then no more polling (PRD-03 requirement 9).
+    const giveUpAt = giveUpInMs === undefined ? Number.POSITIVE_INFINITY : performance.now() + giveUpInMs;
     const tick = async () => {
+      if (performance.now() >= giveUpAt) {
+        router.refresh();
+        return;
+      }
       try {
         const res = await fetch(withBasePath(`/api/scans/${id}`), { cache: "no-store" });
         const data = (await res.json()) as { status?: string };
@@ -30,7 +36,7 @@ export function ScanProgress({ id, status, host }: { id: string; status: "queued
       stop = true;
       clearTimeout(timer);
     };
-  }, [id, status, router]);
+  }, [id, status, router, giveUpInMs]);
 
   const queued = status === "queued";
   return (
