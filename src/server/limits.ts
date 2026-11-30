@@ -32,6 +32,12 @@ export const PDF_PER_HOUR_TOTAL = 50;
 /** Longest `Evidence.detail` kept in a stored report. Scores are computed before the clip and are not affected. */
 export const EVIDENCE_DETAIL_MAX_CHARS = 2_000;
 /**
+ * Most evidence items kept per check in a stored report; the rest are counted in one closing item. Not one of Shane's
+ * numbers: chosen by Claude (D-130) because two checks emit one item per finding on a page (every unparseable JSON-LD
+ * block, every unlabelled form field), so a clip per item alone does not bound the row.
+ */
+export const EVIDENCE_ITEMS_MAX_PER_CHECK = 50;
+/**
  * Longest fix-list text field kept in a stored report. Derived, not a separate choice: a template fix quotes at
  * most three evidence details after its own sentence, so four times the evidence clip always fits one.
  */

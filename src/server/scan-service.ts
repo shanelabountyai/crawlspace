@@ -7,7 +7,7 @@ import { getDb } from "./db";
 import { hubspotFromEnv } from "./hubspot";
 import { LeadService } from "./lead-service";
 import { HOUR_MS, PRODUCTION_SCAN_LIMITS, QUEUE_LIMIT, SCAN_DEADLINE_MS, WindowCounter, type ScanLimits } from "./limits";
-import { LeadStore, ScanStore, summariseCrawl } from "./store";
+import { clipScorecard, LeadStore, ScanStore, summariseCrawl } from "./store";
 
 export { QUEUE_LIMIT } from "./limits";
 export const MAX_URL_LENGTH = 2048;
@@ -166,9 +166,12 @@ export class ScanService {
     const work = (async () => {
       await this.store.markRunning(id);
       const { card, report } = await (this.deps.scan ?? scanUrl)(url, { ...(this.deps.crawl ?? {}) });
-      const fixList = await generateFixList(card, { model: this.deps.model ?? null });
+      // Clipped before the fix list is written, so templates and the model prompt are built from bounded evidence
+      // (requirement 6); the scores are final by now and are not recomputed.
+      const clipped = clipScorecard(card);
+      const fixList = await generateFixList(clipped, { model: this.deps.model ?? null });
       if (late) return "late" as const;
-      await this.store.markDone(id, card, fixList, summariseCrawl(report));
+      await this.store.markDone(id, clipped, fixList, summariseCrawl(report));
       return "done" as const;
     })();
     try {

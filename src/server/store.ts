@@ -4,6 +4,7 @@ import type { FixList } from "@/lib/fixlist";
 import { publicScanError } from "@/lib/report/words";
 import type { Scorecard } from "@/lib/scan";
 import type { Db } from "./db";
+import { EVIDENCE_DETAIL_MAX_CHARS, EVIDENCE_ITEMS_MAX_PER_CHECK, FIX_TEXT_MAX_CHARS } from "./limits";
 
 export const SCAN_STATUSES = ["queued", "running", "done", "failed"] as const;
 export type ScanStatus = (typeof SCAN_STATUSES)[number];
@@ -51,6 +52,49 @@ export function summariseCrawl(report: CrawlReport): CrawlSummary {
   };
 }
 
+/** At most `max` characters; a cut text ends in "…" so a reader can tell. */
+export function clipText(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+/**
+ * Bound what one scan can put in the database (PRD-03 requirement 6; review 2026-11-20, CQ-5): a site decides how
+ * long its headings, field names and error texts are, and all of them are quoted in evidence. Works on copies, after
+ * the engine has scored: status, weight, score and category totals are passed through untouched (CS-01, CS-05).
+ */
+export function clipScorecard(card: Scorecard): Scorecard {
+  return {
+    ...card,
+    checks: card.checks.map((c) => {
+      const kept = c.evidence.slice(0, EVIDENCE_ITEMS_MAX_PER_CHECK).map((e) => ({
+        ...e,
+        detail: clipText(e.detail, EVIDENCE_DETAIL_MAX_CHARS),
+        ...(e.selector === undefined ? {} : { selector: clipText(e.selector, EVIDENCE_DETAIL_MAX_CHARS) }),
+      }));
+      const more = c.evidence.length - kept.length;
+      if (more > 0) kept.push({ detail: `${more} more items like these were found and not kept` });
+      return { ...c, evidence: kept };
+    }),
+  };
+}
+
+export function clipFixList(fixList: FixList): FixList {
+  return {
+    ...fixList,
+    items: fixList.items.map((f) => ({ ...f, title: clipText(f.title, FIX_TEXT_MAX_CHARS), why: clipText(f.why, FIX_TEXT_MAX_CHARS), how: clipText(f.how, FIX_TEXT_MAX_CHARS) })),
+    dropped: { ...fixList.dropped, items: fixList.dropped.items.map((d) => ({ ...d, detail: clipText(d.detail, EVIDENCE_DETAIL_MAX_CHARS) })) },
+    ...(fixList.note === undefined ? {} : { note: clipText(fixList.note, EVIDENCE_DETAIL_MAX_CHARS) }),
+  };
+}
+
+export function clipCrawl(crawl: CrawlSummary): CrawlSummary {
+  return {
+    ...crawl,
+    skipped: crawl.skipped.map((s) => ({ url: clipText(s.url, EVIDENCE_DETAIL_MAX_CHARS), reason: clipText(s.reason, EVIDENCE_DETAIL_MAX_CHARS) })),
+    notes: crawl.notes.map((n) => clipText(n, EVIDENCE_DETAIL_MAX_CHARS)),
+  };
+}
+
 /**
  * URL-safe, unguessable scan id (reports are private by link). Never starts with "-", so the CSV formula guard
  * leaves it alone and exported ids match stored ones exactly (D-46). Existing ids still match `SCAN_ID_RE`.
@@ -78,15 +122,16 @@ export class ScanStore {
     await this.db.scan.updateMany({ where: { id, status: "queued" }, data: { status: "running", startedAt: this.now() } });
   }
 
+  /** Everything is clipped here, whoever calls (PRD-03 requirement 6); the score columns are copied from the scorecard as computed. */
   async markDone(id: string, card: Scorecard, fixList: FixList, crawl: CrawlSummary): Promise<void> {
     const report = {
       finalUrl: card.url,
       siteType: card.siteType,
       rubricVersion: card.rubricVersion,
       overall: card.overall,
-      scorecard: JSON.stringify(card),
-      fixList: JSON.stringify(fixList),
-      crawl: JSON.stringify(crawl),
+      scorecard: JSON.stringify(clipScorecard(card)),
+      fixList: JSON.stringify(clipFixList(fixList)),
+      crawl: JSON.stringify(clipCrawl(crawl)),
     };
     await this.db.$transaction([
       this.db.report.upsert({ where: { scanId: id }, create: { scanId: id, ...report }, update: report }),
