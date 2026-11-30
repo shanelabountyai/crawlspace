@@ -1,3 +1,4 @@
+import { FIX_TEXT } from "../report/words";
 import { normaliseUrl } from "./input";
 import type { FixInput, FixItem } from "./types";
 
@@ -102,13 +103,31 @@ export const TEMPLATES: Record<string, Template> = {
   },
 };
 
-/** The template fix for one check, filled with that check's evidence. Throws for an unknown ID (registry and templates must match). */
+/**
+ * The template fix for one check, filled with that check's evidence. Throws for an unknown ID (registry and templates
+ * must match).
+ *
+ * Only items the check marked as not passing are quoted (PRD-04 requirements 1 and 2; review 2026-11-20, UX-2): the
+ * old "Found: …" clause joined passing and failing evidence, so a fix could say "CTA is <button>" and then advise a
+ * <button>. A partial check says on how many pages it passed when that can be counted (every item has a page, some
+ * pages pass completely and some do not), otherwise the general sentence. Evidence without the flag (reports stored
+ * before it existed) is neither quoted nor counted.
+ */
 export function templateFix(input: FixInput): FixItem {
   const t = TEMPLATES[input.checkId];
   if (!t) throw new Error(`no fix-list template for check ${input.checkId}`);
-  const details = input.evidence.map((e) => e.detail).filter(Boolean);
-  const found = details.length ? ` Found: ${details.slice(0, 3).join("; ")}${details.length > 3 ? "; …" : ""}.` : "";
-  const partly = input.status === "partial" ? " (partly passing)" : "";
-  const evidenceUrls = [...new Set(input.evidence.flatMap((e) => (e.url ? [normaliseUrl(e.url)].filter((u): u is string => !!u) : [])))];
-  return { checkId: input.checkId, title: t.title, why: `${t.why}${partly}${found}`, how: t.how, evidenceUrls, source: "template" };
+  const items = input.evidence.filter((e) => !e.summary); // a line about the whole check is not a finding
+  const failing = items.filter((e) => e.passed === false);
+  const details = failing.map((e) => e.detail).filter(Boolean);
+  const quoted = details.length ? ` ${FIX_TEXT.notPassing} ${details.slice(0, 3).join("; ")}${details.length > 3 ? "; …" : ""}.` : "";
+  let partly = "";
+  if (input.status === "partial") {
+    const pages = new Map<string, boolean>();
+    const countable = items.length > 0 && items.every((e) => e.url && e.passed !== undefined);
+    if (countable) for (const e of items) pages.set(e.url!, (pages.get(e.url!) ?? true) && e.passed === true);
+    const passed = [...pages.values()].filter(Boolean).length;
+    partly = ` ${countable && pages.size >= 2 && passed > 0 && passed < pages.size ? FIX_TEXT.passedOn(passed, pages.size) : FIX_TEXT.partlyPassing}`;
+  }
+  const evidenceUrls = [...new Set(failing.flatMap((e) => (e.url ? [normaliseUrl(e.url)].filter((u): u is string => !!u) : [])))];
+  return { checkId: input.checkId, title: t.title, why: `${t.why}${partly}${quoted}`, how: t.how, evidenceUrls, source: "template" };
 }

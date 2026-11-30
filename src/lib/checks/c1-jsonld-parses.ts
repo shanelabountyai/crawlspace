@@ -1,6 +1,8 @@
 import { jsonLdBlocks } from "../html";
 import type { CheckDefinition, Evidence } from "./types";
 
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 export const c1JsonLdParses: CheckDefinition = {
   id: "C1",
   category: "C",
@@ -24,7 +26,7 @@ export const c1JsonLdParses: CheckDefinition = {
         const r = jsonLdBlocks(p.renderedHtml).filter((b) => b.ok).length;
         if (r > 0) {
           renderedOnly += r;
-          evidence.push({ url: p.url, detail: `${r} JSON-LD block(s) appear only after JavaScript runs` });
+          evidence.push({ url: p.url, detail: `${count(r, "JSON-LD block appears", "JSON-LD blocks appear")} only after JavaScript runs` });
         }
       }
     }
@@ -33,9 +35,9 @@ export const c1JsonLdParses: CheckDefinition = {
       return { status: "fail", evidence: [{ detail: "no JSON-LD found on any page" }] };
     }
     if (bad === 0 && renderedOnly === 0) {
-      return { status: "pass", evidence: [{ detail: `${ok} JSON-LD block(s) parse cleanly in the raw HTML` }] };
+      return { status: "pass", evidence: [{ detail: `${count(ok, "JSON-LD block reads", "JSON-LD blocks read")} cleanly in the page as the server sends it`, technical: "parsed from the raw HTML" }] };
     }
     if (ok === 0 && renderedOnly === 0) return { status: "fail", evidence };
-    return { status: "partial", evidence: [{ detail: `${ok} block(s) parse, ${bad} do not` }, ...evidence] };
+    return { status: "partial", evidence: [{ detail: `${count(ok, "block reads", "blocks read")} cleanly, ${bad} ${bad === 1 ? "does" : "do"} not`, summary: true }, ...evidence] };
   },
 };

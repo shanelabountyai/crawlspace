@@ -80,7 +80,9 @@ describe("evidence clip at the store boundary (PRD-03 requirement 6)", () => {
     let touched = 0;
     for (const p of snap.pages) {
       if (touched === 3) break;
-      p.rawHtml = p.rawHtml.replace(/<\/body>/i, `<h1>${big}</h1></body>`);
+      // only in the rendered page (PRD-04): a heading that needs JavaScript is a failing item, which the fix list quotes,
+      // as it quoted every item before; the raw page still carries the megabyte, in a comment
+      p.rawHtml = p.rawHtml.replace(/<\/body>/i, `<!-- ${big} --></body>`);
       p.renderedHtml = p.renderedHtml.replace(/<h1[^>]*>[\s\S]*?<\/h1>/i, `<h1>${big}</h1>`);
       if (!p.renderedHtml.includes(big)) p.renderedHtml = p.renderedHtml.replace(/<\/body>/i, `<h1>${big}</h1></body>`);
       touched++;

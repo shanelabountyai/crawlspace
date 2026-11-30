@@ -175,7 +175,7 @@ h1, h2, h3 { font-family: var(--font-head); }
 .scan-details strong { color: var(--ink); }
 .scan-host { font-family: var(--font-head); font-size: 24px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .score-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center; }
-.score-main { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; }
+.score-main { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .score-h { margin: 0; font-family: var(--font-body); font-size: 15px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .score-line { display: flex; align-items: baseline; gap: 6px; }
 .overall-num { font-family: var(--font-head); font-size: 88px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -215,6 +215,20 @@ table.checks { min-width: 720px; }
 .check-label { align-self: flex-start; font-size: 12px; font-weight: 600; color: var(--ink-2); border: 1px dashed var(--control); border-radius: 6px; padding: 1px 6px; }
 .evidence { margin: 0; padding: 0; list-style: none; color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; }
 .evidence code { margin-left: 4px; }
+/* "Details" toggles (PRD-04 requirement 4): native details/summary, so they open without JavaScript */
+details.tech { margin-top: 4px; font-size: 14px; }
+details.tech > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 0; list-style: none; cursor: pointer; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+details.tech > summary::-webkit-details-marker { display: none; }
+/* open/closed cue: the marker inline-flex removes, drawn again */
+details.tech > summary::before { content: "▸"; text-decoration: none; display: inline-block; }
+details.tech[open] > summary::before { content: "▾"; }
+details.tech code { overflow-wrap: anywhere; }
+.callout-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.callout-body p { margin: 0; overflow-wrap: anywhere; }
+.callout.note > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.callout.note { background: var(--subtle); border: 1px solid var(--line); color: var(--ink-2); }
+/* the site in the score heading (PRD-04 requirement 7): its own line, as written, wrapping on a phone */
+.score-host { display: block; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 .crawl p, .crawl ul { margin: 0; font-size: 15px; color: var(--ink-2); }
 .crawl ul { padding-left: 18px; }
 .pdf-panel { background: var(--panel); color: var(--panel-ink); border-radius: 16px; padding: 28px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; }

@@ -129,7 +129,12 @@ export async function crawlSite(input: string, opts: CrawlOptions = {}): Promise
     /** Throws CrawlRefused unless the URL's origin has a readable robots.txt that lets CrawlspaceBot fetch it. */
     const assertRobotsAllow = async (url: string): Promise<void> => {
       const { groups, label } = await robotsFor(new URL(url).origin);
-      if (!isAllowed(groups, ROBOTS_TOKEN, pathOf(url)).allowed) throw new CrawlRefused(`${label} disallows ${ROBOTS_TOKEN} from ${pathOf(url)}; not scanning`);
+      if (!isAllowed(groups, ROBOTS_TOKEN, pathOf(url)).allowed) {
+        // "by name" when the file has a group for CrawlspaceBot itself: then the rule says nothing about other crawlers,
+        // and the report must not claim it does (PRD-04 requirement 5; review 2026-11-20, UX-6). Wording only.
+        const byName = groups.some((g) => g.agents.includes(ROBOTS_TOKEN.toLowerCase())) ? " by name" : "";
+        throw new CrawlRefused(`${label} disallows ${ROBOTS_TOKEN}${byName} from ${pathOf(url)}; not scanning`);
+      }
     };
     await assertRobotsAllow(startUrl);
 

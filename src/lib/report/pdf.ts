@@ -4,7 +4,7 @@ import type { FixList } from "../fixlist/types";
 import type { Scorecard } from "../scan";
 import { BRAND } from "./brand";
 import { formatOutOf100, formatScore, gradeTone, letterFor, type Tone } from "./grade";
-import { FIX_SOURCE_TEXT, formatWhen, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "./words";
+import { enteredDeepPath, FIX_SOURCE_TEXT, formatWhen, REPORT_TEXT, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "./words";
 
 /**
  * PDF export of a stored report (D-37): pdf-lib with the standard Helvetica fonts, drawn from the same data the
@@ -12,6 +12,8 @@ import { FIX_SOURCE_TEXT, formatWhen, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from ".
  */
 export interface PdfReportInput {
   finalUrl: string;
+  /** The address as the visitor entered it; when it was not the home page the PDF says so, like the report page (PRD-04 requirement 3). */
+  enteredUrl?: string;
   scorecard: Scorecard;
   fixList: FixList;
   crawl: { pageRequests: number; assetRequests: number; blockedBrowserRequests: number; skipped: { url: string; reason: string }[]; notes: string[] };
@@ -193,7 +195,10 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
   // Title block: the scanned URL is the title (PdfReport.dc.html); same words as the report page
   w.text(input.finalUrl, { size: 18, bold: true, gap: 4 });
   const siteType = `${SITE_TYPE_WORD[card.siteType] ?? card.siteType} (${SITE_TYPE_SOURCE[card.siteTypeSource] ?? card.siteTypeSource})`;
-  w.text(`Scanned ${scannedOn(card.fetchedAt)} · site type ${siteType} · rubric v${card.rubricVersion}`, { size: 9, color: MUTED, gap: 10 });
+  w.text(`Scanned ${scannedOn(card.fetchedAt)} · site type ${siteType}`, { size: 9, color: MUTED, gap: 10 });
+
+  const deepPath = enteredDeepPath(input.enteredUrl, input.finalUrl);
+  if (deepPath) w.text(REPORT_TEXT.deepLink(deepPath, input.finalUrl), { size: 9, color: MUTED, gap: 10 });
 
   // Overall: score box (PdfReport.dc.html). The readiness word follows the D-34 letter tone.
   w.ensure(90);
@@ -224,9 +229,9 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
   w.text("Grades: A 90+, B 80+, C 70+, D 60+, F below 60. Checks that do not apply to this site are left out of the score.", { size: 8, color: MUTED });
 
   // Fix list
-  w.heading("Fix these first");
+  w.heading(fixList.items.length === 0 ? REPORT_TEXT.noFixesHeading : REPORT_TEXT.fixesHeading);
   if (fixList.items.length === 0) {
-    w.text("Nothing to fix: every applicable check passed.");
+    w.text(REPORT_TEXT.noFixesBody);
   } else {
     w.text(`${FIX_SOURCE_TEXT[fixList.source]}.`, { size: 9, color: MUTED, gap: 6 });
     fixList.items.forEach((f, i) => {
@@ -260,7 +265,7 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
     });
     w.y -= 2;
     for (const e of c.evidence) {
-      const where = [e.url, e.selector, e.line ? `line ${e.line}` : ""].filter(Boolean).join(" ");
+      const where = [e.url, e.technical, e.selector, e.line ? `line ${e.line}` : ""].filter(Boolean).join(" · ");
       w.text(`- ${e.detail}${where ? ` (${where})` : ""}`, { indent: 10, size: 8.5, color: MUTED, gap: 0 });
     }
   }
@@ -268,9 +273,10 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
   // Crawl
   w.heading("How this site was read");
   w.text(
-    `${crawl.pageRequests} page requests and ${crawl.assetRequests} script requests, all GET, at most one per second, as CrawlspaceBot; ${crawl.blockedBrowserRequests} other browser requests blocked. Not-applicable checks do not count toward the score.`,
+    `${REPORT_TEXT.crawlSummary(crawl.pageRequests, crawl.assetRequests, crawl.blockedBrowserRequests)} Not-applicable checks do not count toward the score.`,
     { size: 9 },
   );
+  if (fixList.dropped.total > 0) w.text(REPORT_TEXT.dropped(fixList.dropped.total), { size: 9 });
   for (const s of crawl.skipped) w.text(s.url ? `skipped ${s.url}: ${s.reason}` : s.reason, { size: 8.5, color: MUTED, indent: 10, gap: 0 });
   for (const n of crawl.notes) w.text(n, { size: 8.5, color: MUTED, indent: 10, gap: 0 });
   w.y -= 8;

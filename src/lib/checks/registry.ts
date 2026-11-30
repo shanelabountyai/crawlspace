@@ -50,7 +50,11 @@ export function runCheck(check: CheckDefinition, ctx: CheckContext, weights: Wei
     : check.needsRendered && ctx.snapshot.rendered === false
       ? na(NOT_RENDERED_DETAIL)
       : check.run(ctx);
-  const base = { id: check.id, category: check.category, title: check.title, weight, status: outcome.status, evidence: outcome.evidence };
+  // Per-item pass/fail for readers (PRD-04 requirement 2). Added after the check has decided its status and never
+  // read back: an item the check did not mark itself is a pass when the check passed and not a pass otherwise.
+  const evidence =
+    outcome.status === "not-applicable" ? outcome.evidence : outcome.evidence.map((e) => (e.passed === undefined ? { ...e, passed: outcome.status === "pass" } : e));
+  const base = { id: check.id, category: check.category, title: check.title, weight, status: outcome.status, evidence };
   return check.label ? { ...base, label: check.label } : base;
 }
 

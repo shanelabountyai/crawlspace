@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { CATEGORIES, type Category } from "@/lib/checks/types";
 import { formatScore, letterFor } from "@/lib/report/grade";
-import { FIX_SOURCE_TEXT } from "@/lib/report/words";
+import { enteredDeepPath, FIX_SOURCE_TEXT, REPORT_TEXT } from "@/lib/report/words";
 import type { ReportView } from "@/server/store";
 import { formatWhen, hostOf, LABEL_TEXT, readinessFor, SITE_TYPE_SOURCE, SITE_TYPE_WORD, STATUS, toneClass } from "./present";
 
@@ -20,13 +20,16 @@ function Sparkle() {
  * `afterFixes` is placed right after "Fix these first": the scan page puts the PDF panel there (review 2026-11-20
  * rank 9, Decision 4b, D-102).
  */
-export function Report({ report, scannedAt, afterFixes }: { report: ReportView; scannedAt: string | null; afterFixes?: ReactNode }) {
+export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: ReportView; scannedAt: string | null; afterFixes?: ReactNode; enteredUrl?: string }) {
   const { scorecard: card, fixList, crawl } = report;
   const counts = { pass: 0, partial: 0, fail: 0, "not-applicable": 0 };
   for (const c of card.checks) counts[c.status]++;
   const applicable = card.checks.length - counts["not-applicable"];
   const ready = readinessFor(card.overall);
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const host = hostOf(report.finalUrl);
+  // The visitor pasted a page that is not the home page: say which page this report is for (PRD-04 requirement 3)
+  const deepPath = enteredDeepPath(enteredUrl, report.finalUrl);
 
   return (
     <>
@@ -39,14 +42,22 @@ export function Report({ report, scannedAt, afterFixes }: { report: ReportView; 
           {plural(crawl.pageRequests, "page request", "page requests")} (15 at most){scannedAt ? <> · {formatWhen(scannedAt)}</> : null}
         </span>
         <span>
-          Scanned URL <code data-testid="final-url">{report.finalUrl}</code> · rubric v{card.rubricVersion}
+          Scanned URL <code data-testid="final-url">{report.finalUrl}</code>
         </span>
       </section>
+      {deepPath ? (
+        <p className="callout note" data-testid="deep-link-note">
+          <span className="callout-glyph" aria-hidden="true">
+            i
+          </span>
+          <span>{REPORT_TEXT.deepLink(deepPath, report.finalUrl)}</span>
+        </p>
+      ) : null}
 
       <section aria-labelledby="score-h" className="score-card">
         <div className="score-main" data-testid="overall-score">
           <h1 id="score-h" className="score-h">
-            Agent-readiness score
+            {REPORT_TEXT.scoreHeading} <span className="score-host">{REPORT_TEXT.scoreFor(host)}</span>
           </h1>
           <div className="score-line">
             <span className="overall-num">{formatScore(card.overall)}</span>
@@ -61,7 +72,7 @@ export function Report({ report, scannedAt, afterFixes }: { report: ReportView; 
           <p data-testid="score-summary">
             {applicable === 0
               ? "No check applied to this site, so there is nothing to score."
-              : `${counts.pass} of ${applicable} checks that apply passed, ${counts.partial} passed in part and ${counts.fail} failed.`}{" "}
+              : REPORT_TEXT.scoreSummary(counts.pass, applicable, counts.partial, counts.fail)}{" "}
             {fixList.items.length ? "Start with the first fix below." : ""}
           </p>
           {counts["not-applicable"] > 0 ? (
@@ -108,7 +119,7 @@ export function Report({ report, scannedAt, afterFixes }: { report: ReportView; 
       <section aria-labelledby="fixes-h" className="stack">
         <div className="fix-head">
           <h2 id="fixes-h" className="section-title">
-            Fix these first
+            {fixList.items.length ? REPORT_TEXT.fixesHeading : REPORT_TEXT.noFixesHeading}
           </h2>
           {fixList.items.length ? (
             <span className="chip" data-testid="fix-source">
@@ -122,23 +133,10 @@ export function Report({ report, scannedAt, afterFixes }: { report: ReportView; 
             <span className="callout-glyph" aria-hidden="true">
               ✓
             </span>
-            <span>
-              <strong>Nothing to fix.</strong> Every applicable check passed.
-            </span>
+            <span>{REPORT_TEXT.noFixesBody}</span>
           </p>
         ) : (
           <>
-            {fixList.dropped.total > 0 ? (
-              <p className="callout mid" data-testid="fix-dropped">
-                <span className="callout-glyph" aria-hidden="true">
-                  ◐
-                </span>
-                <span>
-                  {fixList.dropped.total} AI suggestion{fixList.dropped.total === 1 ? " was" : "s were"} dropped because {fixList.dropped.total === 1 ? "it" : "they"} cited a check or page
-                  that is not in this scan.
-                </span>
-              </p>
-            ) : null}
             <ol className="fixes" data-testid="fix-list">
               {fixList.items.map((f, i) => (
                 <li key={f.checkId} className="card fix" data-check={f.checkId} data-source={f.source}>
@@ -216,8 +214,23 @@ export function Report({ report, scannedAt, afterFixes }: { report: ReportView; 
                             {e.detail}
                             {/* a real space before each code, not only CSS margin (review 2026-11-20, DS-2 / A11Y-2) */}
                             {e.url ? <> <code>{e.url}</code></> : null}
-                            {e.selector ? <> <code>{e.selector}</code></> : null}
-                            {e.line ? <span className="meta"> line {e.line}</span> : null}
+                            {/* selectors, line numbers and thresholds: behind a toggle that needs no JavaScript (PRD-04 requirement 4) */}
+                            {e.technical || e.selector || e.line ? (
+                              <details className="tech">
+                                <summary>
+                                  {REPORT_TEXT.details}
+                                  <span className="sr-only">
+                                    {" "}
+                                    for {c.id}, item {i + 1}
+                                  </span>
+                                </summary>
+                                <span>
+                                  {e.technical}
+                                  {e.selector ? <> <code>{e.selector}</code></> : null}
+                                  {e.line ? <span className="meta"> line {e.line}</span> : null}
+                                </span>
+                              </details>
+                            ) : null}
                           </li>
                         ))}
                       </ul>
@@ -234,10 +247,9 @@ export function Report({ report, scannedAt, afterFixes }: { report: ReportView; 
         <h2 id="crawl-h" className="section-title">
           How this site was read
         </h2>
-        <p data-testid="crawl-summary">
-          {crawl.pageRequests} page requests and {crawl.assetRequests} script requests, all GET, at most one per second, as CrawlspaceBot; {crawl.blockedBrowserRequests} other browser
-          requests blocked.
-        </p>
+        <p data-testid="crawl-summary">{REPORT_TEXT.crawlSummary(crawl.pageRequests, crawl.assetRequests, crawl.blockedBrowserRequests)}</p>
+        {/* Moved here from an amber callout above the fixes (PRD-04 requirement 8, D-143): still shown to the visitor (D-28), as a plain line */}
+        {fixList.dropped.total > 0 ? <p data-testid="fix-dropped">{REPORT_TEXT.dropped(fixList.dropped.total)}</p> : null}
         {crawl.skipped.length ? (
           <ul>
             {crawl.skipped.map((s) => (

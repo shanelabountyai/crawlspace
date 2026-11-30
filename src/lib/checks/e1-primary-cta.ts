@@ -25,7 +25,7 @@ export const e1PrimaryCta: CheckDefinition = {
       });
       if (found) {
         oks.push(true);
-        evidence.push({ url: p.url, detail: `CTA is ${found}` });
+        evidence.push({ url: p.url, detail: `CTA is ${found}`, passed: true });
         continue;
       }
       oks.push(false);
@@ -34,9 +34,9 @@ export const e1PrimaryCta: CheckDefinition = {
         .first();
       if (fake.length) {
         const cls = fake.attr("class");
-        evidence.push({ url: p.url, selector: `${fake.prop("tagName")?.toLowerCase()}${cls ? "." + cls.split(/\s+/)[0] : ""}`, detail: `CTA "${collapse(fake.text())}" is a non-interactive element agents cannot reliably press` });
+        evidence.push({ url: p.url, selector: `${fake.prop("tagName")?.toLowerCase()}${cls ? "." + cls.split(/\s+/)[0] : ""}`, detail: `CTA "${collapse(fake.text())}" is a non-interactive element agents cannot reliably press`, passed: false });
       } else {
-        evidence.push({ url: p.url, detail: "no add-to-cart / register control found" });
+        evidence.push({ url: p.url, detail: "no add-to-cart / register control found", passed: false });
       }
     }
     const n = oks.filter(Boolean).length;

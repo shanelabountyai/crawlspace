@@ -15,7 +15,19 @@ export interface Evidence {
   url?: string;
   selector?: string;
   line?: number;
+  /** One plain sentence a marketer can read. */
   detail: string;
+  /** The developer's version of the same fact (thresholds, the term of art). Shown behind "Details" (PRD-04 requirement 4). */
+  technical?: string;
+  /**
+   * Whether this one item is a pass (PRD-04 requirement 2, owner decision D-138). For readers only: the fix list quotes
+   * the items that are not passing. It is never read when a status or a score is computed (CS-01, CS-05). A check
+   * that judges item by item sets it; otherwise `runCheck` fills it from the check's status. Absent on N/A results
+   * and on reports stored before the flag existed.
+   */
+  passed?: boolean;
+  /** A line about the check as a whole ("2 of 3 fields labelled"), not one finding. Shown with the evidence, never quoted in a fix. */
+  summary?: true;
 }
 
 export interface CheckOutcome {

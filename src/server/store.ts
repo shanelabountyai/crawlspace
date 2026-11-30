@@ -96,6 +96,7 @@ export function clipScorecard(card: Scorecard): Scorecard {
         detail: clipText(e.detail, max),
         ...(e.url === undefined ? {} : { url: clipText(e.url, max) }),
         ...(e.selector === undefined ? {} : { selector: clipText(e.selector, max) }),
+        ...(e.technical === undefined ? {} : { technical: clipText(e.technical, max) }),
       })),
     })),
   };
@@ -266,6 +267,10 @@ export interface ScanListItem {
   leadCount: number;
   /** The report's blobs were emptied by retention; the score is still known. */
   expired: boolean;
+  /** The public error of a failed scan (never raw exception text), for the operator's status column. */
+  error: string | null;
+  /** AI suggestions the validator dropped for this report (CS-04, D-28); 0 when none or unknown. */
+  dropped: number;
 }
 
 /** One writer at a time per database for the gate's count-then-insert (the app is one process, D-29). */
@@ -328,12 +333,19 @@ export async function listScans(db: Db, limit = 200): Promise<ScanListItem[]> {
   const rows = await db.scan.findMany({
     orderBy: { createdAt: "desc" },
     take: limit,
-    include: { report: { select: { overall: true, scorecard: true } }, _count: { select: { leads: true } } },
+    include: { report: { select: { overall: true, scorecard: true, fixList: true } }, _count: { select: { leads: true } } },
   });
   return rows.map((s) => {
     let categories: Record<string, number | null> | null = null;
     const expired = !!s.report && s.report.scorecard === "";
+    let dropped = 0;
     if (s.report && !expired) {
+      try {
+        const total = (JSON.parse(s.report.fixList) as Partial<FixList>).dropped?.total;
+        if (typeof total === "number" && Number.isFinite(total)) dropped = total;
+      } catch {
+        dropped = 0;
+      }
       try {
         categories = (JSON.parse(s.report.scorecard) as Scorecard).categories;
       } catch {
@@ -350,6 +362,8 @@ export async function listScans(db: Db, limit = 200): Promise<ScanListItem[]> {
       categories,
       leadCount: s._count.leads,
       expired,
+      error: publicScanError(s.error),
+      dropped,
     };
   });
 }

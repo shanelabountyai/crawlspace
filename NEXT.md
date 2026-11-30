@@ -1,5 +1,44 @@
 # Crawlspace — next
 
+## PRD-04: report and fix-list copy (scheduled run, 2026-11-30, branch `prd-04/report-copy`)
+
+Second of two PRs from the same run. **PRD-03 was merged first** (PR #19, merge commit 4b49f89, `check` and `docker`
+green on its head 567e60e and on main afterwards); this branch was cut from that main. Whether this PR was merged is
+in the PR. **Nothing was deployed**; no hosting setting, variable or secret was touched; the model and HubSpot were
+never called. **No schema change, no migration.** Your answers are D-138.
+
+- **Every sentence here is a proposal.** The old-and-new list is in the PR body under "Wording for Shane to review
+  before deploying". Read it before you deploy.
+- **Built (all 10 requirements):** template fixes quote only what is not passing ("Found:" and "(partly passing)" are
+  gone; "Passed on N of M pages."); each evidence item carries pass/fail; a deep-link note; plain sentence first with
+  selectors, TTFB and raw-HTML terms behind a "Details" toggle that works without JavaScript; five robots.txt cases
+  with their own titles, and "Stopped: robots.txt" for the operator; stopped scans show the form prefilled;
+  "Nothing to fix" at 100/100; the host in the h1; dropped AI suggestions as a plain line under "How this site was
+  read" and on the operator row; the validator drops scheme-less URLs and lowercase check IDs; the PDF says the same.
+- **No score, status, weight or band changed:** every fixture equals its `expected.json`; CS-01..CS-05 untouched.
+- **Changed outside the listed files, wording only:** evidence sentences in 12 check files and B1's title (D-140);
+  one crawler sentence gains "by name" when robots.txt has a group for CrawlspaceBot (D-141).
+- **Existing tests:** none deleted, skipped or weakened; no expected string in an existing test changed. One line of
+  set-up in `tests/server/store.test.ts` (PRD-03's clip test) changed so its `> 2,000,000` precondition still holds.
+- **Independent review (D-146):** 6 must-fix, 14 should-fix, 6 nits; all 6 fixed with tests, confirmed by a second
+  pass, which found one regression in a fix (fixed). Recorded, not changed: see D-146.
+- **Gate before (main 4b49f89):** not re-run locally after the merge; CI on 4b49f89: `check` and `docker` success. The
+  PRD-03 head it merged ran lint 0, typecheck 0, `npm test` 713/713 (38 files), build 0, e2e 23/23, base-path 4/4.
+- **Gate after (branch):** `npm ci` 0 (lockfile unchanged), lint 0, typecheck 0, `npm test` 766/766 (39 files), build 0,
+  `npm run e2e` 31/31, base-path build 0, `npm run e2e:base-path` 4/4. CI results are in the PR body.
+- **Not verified:** the live site and Render; a real phone; a screen reader (the toggle and headings were checked
+  with axe and by keyboard in Chromium only); Safari and Firefox; the AI-written fix list with a real key (templates
+  and a recorded reply only); `scripts/check-migrations.sh` and the Docker image locally (CI decides).
+
+**Your hand steps, in order:**
+
+1. You: set `CRAWLSPACE_TRUSTED_PROXY_HOPS` on Render (`docs/DEPLOY.md`, "Abuse limits, capacity and retention"), if
+   not done: until then all visitors share 5 new scans an hour.
+2. You: read the wording list in the PR and edit what you want (`src/lib/report/words.ts`, the check files).
+3. You: start a manual deploy on Render and scan one site you own; paste a deep link too and look for the note.
+4. You, if you want them changed: D-140 (what sits behind Details), D-141 (robots sentences), D-142 (what the
+   validator drops).
+
 ## PRD-03: abuse limits, capacity and retention (scheduled run, 2026-11-30, branch `prd-03/abuse-capacity-retention`)
 
 One pull request ("Crawlspace: PRD-03 abuse limits, capacity and retention"), base `main` (13e02b0, not moved). Whether

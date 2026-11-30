@@ -30,7 +30,7 @@ export function toneClass(score: number | null): string {
   return gradeTone(letterFor(score));
 }
 
-export { formatWhen, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "@/lib/report/words";
+export { formatWhen, SITE_TYPE_SOURCE, SITE_TYPE_WORD, stopView, type StopView } from "@/lib/report/words";
 
 export const LABEL_TEXT: Record<string, string> = { heuristic: "Heuristic", "proposed convention": "Proposed convention · low weight" };
 

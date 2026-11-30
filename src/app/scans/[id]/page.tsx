@@ -3,14 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BrandFooter, BrandHeader } from "@/app/components/BrandBar";
 import { PdfGate } from "@/app/components/PdfGate";
-import { hostOf, plainError } from "@/app/components/present";
+import { hostOf, stopView } from "@/app/components/present";
 import { Report } from "@/app/components/Report";
 import { ScanEnded } from "@/app/components/ScanEnded";
 import { ScanForm } from "@/app/components/ScanForm";
 import { scanScreenNow } from "@/app/components/scan-screen";
 import { ScanProgress } from "@/app/components/ScanProgress";
 import { formatScore } from "@/lib/report/grade";
-import { SCAN_SCREEN_TEXT, urlErrorText } from "@/lib/report/words";
+import { REPORT_TEXT, SCAN_SCREEN_TEXT, urlErrorText } from "@/lib/report/words";
 import { getLeadService, getScanService } from "@/server/scan-service";
 
 export const dynamic = "force-dynamic";
@@ -38,9 +38,8 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
   const view = scanScreenNow(scan);
   // The consent box is shown only when HubSpot lead capture is on (PRD-03 requirement 5)
   const hubspot = scan.status === "done" && scan.report ? (await getLeadService()).hubspotEnabled : false;
-  const failed = scan.status === "failed" ? plainError(scan.error ?? "the scan did not finish") : null;
-  // robots.txt saying no is a finding about the site, not an error (Progress.dc.html note, D-62)
-  const robots = !!scan.error && /robots\.txt/i.test(scan.error);
+  // A stopped scan in plain words; robots.txt saying no is a finding about the site, not an error (D-62; PRD-04 requirement 5)
+  const stop = scan.status === "failed" ? stopView(scan.error) : null;
   const announce =
     scan.status === "done" && scan.report
       ? `Report ready. Agent-readiness score ${formatScore(scan.report.scorecard.overall)} out of 100.`
@@ -76,36 +75,43 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
             <ScanForm initialUrl={scan.url} />
           </>
         ) : null}
-        {failed ? (
-          <section className="stack" aria-labelledby="failed-h">
-            <p className="eyebrow">{scan.url}</p>
-            <h1 id="failed-h" className="title">
-              {robots ? "This site asks crawlers not to read it" : "This scan stopped"}
-            </h1>
-            <p className={`callout ${robots ? "mid" : "bad"}`} role="alert" data-testid="scan-error">
-              <span className="callout-glyph" aria-hidden="true">
-                {robots ? "◐" : "✕"}
-              </span>
-              <span>
-                {robots ? <strong>Finding: </strong> : failed.lead ? <strong>{failed.lead} </strong> : null}
-                {failed.detail}
-              </span>
-            </p>
-            {robots ? (
-              <p className="body-2">That is a finding, not an error: AI agents that obey robots.txt cannot read this site either, so we stopped without reading any page.</p>
-            ) : (
-              <p className="body-2">Nothing was scored. Check the address and try again, or scan another site.</p>
-            )}
-            <p>
-              <Link href="/" className="btn btn-primary">
-                Scan another site
-              </Link>
-            </p>
-          </section>
+        {stop ? (
+          <>
+            <section className="stack" aria-labelledby="failed-h">
+              <p className="eyebrow">{scan.url}</p>
+              <h1 id="failed-h" className="title">
+                {stop.title}
+              </h1>
+              {/* Plain sentence first; the stored reason, word for word, behind "Details" (PRD-04 requirement 4, D-62) */}
+              <div className={`callout ${stop.tone === "finding" ? "mid" : "bad"}`} data-testid="scan-error" data-kind={stop.kind}>
+                <span className="callout-glyph" aria-hidden="true">
+                  {stop.tone === "finding" ? "◐" : "✕"}
+                </span>
+                <div className="callout-body">
+                  {/* only the sentence is the alert; opening the toggle below does not re-announce it */}
+                  <p role="alert">
+                    {stop.lead ? <strong>{stop.lead} </strong> : null}
+                    {stop.plain}
+                  </p>
+                  {stop.technical ? (
+                    <details className="tech">
+                      <summary>{REPORT_TEXT.details}</summary>
+                      <p>
+                        <code>{stop.technical}</code>
+                      </p>
+                    </details>
+                  ) : null}
+                </div>
+              </div>
+              {stop.tone === "finding" ? null : <p className="body-2">Nothing was scored. Scan it again below, or try another address.</p>}
+            </section>
+            {/* Prefilled with the address that was entered (PRD-04 requirement 6; review 2026-11-20, UX-11) */}
+            <ScanForm initialUrl={scan.url} />
+          </>
         ) : null}
         {scan.status === "done" && scan.report ? (
           // The PDF panel sits just after "Fix these first" (review 2026-11-20 rank 9, Decision 4b, D-102).
-          <Report report={scan.report} scannedAt={scan.report.scorecard.fetchedAt} afterFixes={<PdfGate id={scan.id} initialError={pdfError} hubspot={hubspot} />} />
+          <Report report={scan.report} enteredUrl={scan.url} scannedAt={scan.report.scorecard.fetchedAt} afterFixes={<PdfGate id={scan.id} initialError={pdfError} hubspot={hubspot} />} />
         ) : null}
       </main>
       <BrandFooter />

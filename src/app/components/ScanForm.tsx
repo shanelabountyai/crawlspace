@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { plainError } from "./present";
+import { REPORT_TEXT } from "@/lib/report/words";
+import { stopView } from "./present";
 import { withBasePath } from "@/lib/base-path";
 
 /**
@@ -35,7 +36,8 @@ export function ScanForm({ initialError, initialUrl }: { initialError?: string |
     }
   }
 
-  const msg = error ? plainError(error) : null;
+  // Plain words first; the guard's own reason behind "Details" (PRD-04 requirement 4, D-62)
+  const msg = error ? stopView(error) : null;
   return (
     <form className="scan-form" method="post" action={withBasePath("/api/scans")} onSubmit={onSubmit} noValidate aria-describedby={msg ? "scan-error" : undefined}>
       <div className="field">
@@ -64,15 +66,26 @@ export function ScanForm({ initialError, initialUrl }: { initialError?: string |
         </div>
       </div>
       {msg ? (
-        <p className="callout bad form-error" role="alert" id="scan-error">
+        <div className="callout bad form-error" id="scan-error">
           <span className="callout-glyph" aria-hidden="true">
             ✕
           </span>
-          <span>
-            {msg.lead ? <strong>{msg.lead} </strong> : null}
-            {msg.detail}
-          </span>
-        </p>
+          <div className="callout-body">
+            {/* only the sentence is the alert; the toggle below it is not part of the live region */}
+            <p role="alert">
+              {msg.lead && msg.tone === "stop" ? <strong>{msg.lead} </strong> : null}
+              {msg.plain}
+            </p>
+            {msg.technical ? (
+              <details className="tech">
+                <summary>{REPORT_TEXT.details}</summary>
+                <p>
+                  <code>{msg.technical}</code>
+                </p>
+              </details>
+            ) : null}
+          </div>
+        </div>
       ) : null}
     </form>
   );

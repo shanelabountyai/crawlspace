@@ -30,7 +30,7 @@ export async function scanPdf(scans: ScanStore, id: string): Promise<PdfFile | n
   const scan = await scans.get(id);
   if (!scan || scan.status !== "done" || !scan.report) return null;
   const r = scan.report;
-  const bytes = await renderReportPdf({ finalUrl: r.finalUrl, scorecard: r.scorecard, fixList: r.fixList, crawl: r.crawl });
+  const bytes = await renderReportPdf({ finalUrl: r.finalUrl, enteredUrl: scan.url, scorecard: r.scorecard, fixList: r.fixList, crawl: r.crawl });
   return { bytes, fileName: pdfFileName(r.finalUrl, r.scorecard.fetchedAt) };
 }
 
