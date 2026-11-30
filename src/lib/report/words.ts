@@ -19,6 +19,16 @@ export const FIX_SOURCE_TEXT = {
   template: "Standard fixes for each failed or partial check",
 } as const;
 
+/**
+ * The sentences a template fix adds after its own "why" (PRD-04 requirements 1 and 2). The templates themselves are
+ * in src/lib/fixlist/templates.ts. Proposed wording; Shane edits.
+ */
+export const FIX_TEXT = {
+  partlyPassing: "Partly passing: see the evidence in Every check.",
+  passedOn: (passed: number, pages: number) => `Passed on ${passed} of ${pages} pages.`,
+  notPassing: "Not passing:",
+} as const;
+
 /** `Nov 18, 2026, 4:05 PM UTC`: fixed locale and zone, so server, browser and PDF render the same text. */
 export function formatWhen(iso: string | null | undefined): string {
   if (!iso) return "";

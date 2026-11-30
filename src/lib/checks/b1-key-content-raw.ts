@@ -49,12 +49,12 @@ export const b1KeyContentRaw: CheckDefinition = {
       for (const f of keyFields(page, ctx.siteType)) {
         if (f.value === null) {
           oks.push(false);
-          evidence.push({ url: page.url, detail: `${f.name}: not found even after rendering` });
+          evidence.push({ url: page.url, detail: `${f.name}: not found even after rendering`, passed: false });
           continue;
         }
         const ok = raw.includes(f.value.toLowerCase());
         oks.push(ok);
-        evidence.push({ url: page.url, detail: `${f.name} "${f.value}" ${ok ? "is in the raw HTML" : "appears only after JavaScript runs"}` });
+        evidence.push({ url: page.url, detail: `${f.name} "${f.value}" ${ok ? "is in the raw HTML" : "appears only after JavaScript runs"}`, passed: ok });
       }
     }
     const n = oks.filter(Boolean).length;

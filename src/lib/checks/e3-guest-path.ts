@@ -20,9 +20,9 @@ export const e3GuestPath: CheckDefinition = {
       const guest = GUEST_RE.test(visibleText(p.renderedHtml));
       if (password && !guest) {
         forced++;
-        evidence.push({ url: p.url, selector: 'input[type="password"]', detail: "first step asks for a password and offers no guest option" });
+        evidence.push({ url: p.url, selector: 'input[type="password"]', detail: "first step asks for a password and offers no guest option", passed: false });
       } else {
-        evidence.push({ url: p.url, detail: guest ? "explicit guest option" : "no password required on first step" });
+        evidence.push({ url: p.url, detail: guest ? "explicit guest option" : "no password required on first step", passed: true });
       }
     }
     return { status: forced === 0 ? "pass" : "fail", evidence };

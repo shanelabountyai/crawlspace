@@ -103,7 +103,8 @@ describe("evidence clip at the store boundary (PRD-03 requirement 6)", () => {
     const card = scanSnapshot(hugeSnapshot(), { agents: fixtureAgents() });
     const fixList = await generateFixList(card);
     const unclipped = JSON.stringify(card).length + JSON.stringify(fixList).length;
-    expect(unclipped).toBeGreaterThan(2_000_000); // the finding: megabytes per scan before the clip
+    // the finding: a megabyte and more per scan before the clip (2.1 MB until PRD-04 stopped templates quoting passing evidence)
+    expect(unclipped).toBeGreaterThan(1_000_000);
     expect(Math.max(...card.checks.flatMap((c) => c.evidence.map((e) => e.detail.length)))).toBeGreaterThan(1_000_000);
 
     const id = await store.create(card.url);

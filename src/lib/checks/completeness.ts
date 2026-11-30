@@ -37,20 +37,20 @@ export function completeness(pages: Page[], types: readonly string[], typeLabel:
     const raw = best(p.rawHtml, types, spec);
     if (raw && raw.missing.length === 0) {
       grades.push("full");
-      evidence.push({ url: p.url, detail: `${typeLabel} complete in raw HTML (${Object.keys(spec).join(", ")})` });
+      evidence.push({ url: p.url, detail: `${typeLabel} complete in raw HTML (${Object.keys(spec).join(", ")})`, passed: true });
       continue;
     }
     const rendered = best(p.renderedHtml, types, spec);
     if (!raw && rendered && rendered.missing.length === 0) {
       grades.push("some");
-      evidence.push({ url: p.url, detail: `${typeLabel} complete only after JavaScript runs` });
+      evidence.push({ url: p.url, detail: `${typeLabel} complete only after JavaScript runs`, passed: false });
     } else if (raw || rendered) {
       grades.push("some");
       const m = (raw ?? rendered)!.missing;
-      evidence.push({ url: p.url, detail: `${typeLabel} missing: ${m.join(", ")}` });
+      evidence.push({ url: p.url, detail: `${typeLabel} missing: ${m.join(", ")}`, passed: false });
     } else {
       grades.push("none");
-      evidence.push({ url: p.url, detail: `no ${typeLabel} structured data` });
+      evidence.push({ url: p.url, detail: `no ${typeLabel} structured data`, passed: false });
     }
   }
   const status: Status = grades.every((g) => g === "full") ? "pass" : grades.every((g) => g === "none") ? "fail" : "partial";
