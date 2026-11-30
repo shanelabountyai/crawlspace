@@ -10,7 +10,7 @@ export const a2AiAgentsAllowed: CheckDefinition = {
   run(ctx) {
     const { snapshot, agents } = ctx;
     if (agents.length === 0) {
-      return { status: "not-applicable", evidence: [{ detail: "no verified AI user agents in the agent list (rules/agents.json)" }] };
+      return { status: "not-applicable", evidence: [{ detail: "Crawlspace has no verified list of AI agents to test yet", technical: "the agent list is empty until each entry is verified against the vendor's documentation" }] };
     }
     const r = snapshot.robots;
     if (!r || r.status === 404 || (r.status >= 400 && r.status < 500)) {

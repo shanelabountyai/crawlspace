@@ -15,7 +15,10 @@ export interface Evidence {
   url?: string;
   selector?: string;
   line?: number;
+  /** One plain sentence a marketer can read. */
   detail: string;
+  /** The developer's version of the same fact (thresholds, the term of art). Shown behind "Details" (PRD-04 requirement 4). */
+  technical?: string;
   /**
    * Whether this one item is a pass (PRD-04 requirement 2, owner decision D-138). For readers only: the fix list quotes
    * the items that are not passing. It is never read when a status or a score is computed (CS-01, CS-05). A check

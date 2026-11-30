@@ -18,7 +18,7 @@ export const d1LlmsTxt: CheckDefinition = {
     const links = (l.body.match(/\[[^\]]+\]\([^)\s]+\)/g) ?? []).length;
     const problems = [!hasH1 && "first line is not a '# Title' heading", links === 0 && "no markdown links"].filter(Boolean);
     if (problems.length === 0) {
-      return { status: "pass", evidence: [{ url, detail: `well-formed: H1 title and ${links} link(s)` }] };
+      return { status: "pass", evidence: [{ url, detail: `well-formed: H1 title and ${links} ${links === 1 ? "link" : "links"}` }] };
     }
     return { status: "partial", evidence: [{ url, line: hasH1 ? undefined : firstIdx + 1, detail: `present but malformed: ${problems.join("; ")}` }] };
   },

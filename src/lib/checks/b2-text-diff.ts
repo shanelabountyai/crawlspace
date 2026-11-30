@@ -16,7 +16,7 @@ export const b2TextDiff: CheckDefinition = {
       raw += Math.min(r, d);
       rendered += d;
       const pct = d === 0 ? 0 : Math.round((Math.min(r, d) / d) * 100);
-      return { url: p.url, detail: `${pct}% of rendered text is in the raw HTML (${r} of ${d} chars)` };
+      return { url: p.url, detail: `${pct}% of the text is in the page as the server sends it`, technical: `raw HTML ${r} of ${d} rendered characters` };
     });
     if (rendered === 0) return { status: "fail", evidence: [...evidence, { detail: "no visible text even after rendering" }] };
     const ratio = raw / rendered;

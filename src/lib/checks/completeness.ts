@@ -37,7 +37,7 @@ export function completeness(pages: Page[], types: readonly string[], typeLabel:
     const raw = best(p.rawHtml, types, spec);
     if (raw && raw.missing.length === 0) {
       grades.push("full");
-      evidence.push({ url: p.url, detail: `${typeLabel} complete in raw HTML (${Object.keys(spec).join(", ")})`, passed: true });
+      evidence.push({ url: p.url, detail: `${typeLabel} complete in the page as the server sends it`, technical: `in the raw HTML: ${Object.keys(spec).join(", ")}`, passed: true });
       continue;
     }
     const rendered = best(p.renderedHtml, types, spec);

@@ -29,6 +29,110 @@ export const FIX_TEXT = {
   notPassing: "Not passing:",
 } as const;
 
+/** "1 page request", "3 page requests": never "1 requests" or "request(s)" (PRD-04 requirement 4). */
+export function countOf(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/**
+ * Sentences of the report page and the PDF that PRD-04 added or changed (review 2026-11-20, UX-1, UX-8, UX-11,
+ * A11Y-6). Proposed wording; Shane edits. Every one is listed, old and new, in the pull request.
+ */
+export const REPORT_TEXT = {
+  /** The label of every toggle that holds technical detail. Works without JavaScript (details/summary). */
+  details: "Details",
+  scoreHeading: "Agent-readiness score",
+  /** After the score heading, so the site is named in a heading (A11Y-6). */
+  scoreFor: (host: string) => `for ${host}`,
+  /** Requirement 3: shown only when the address entered was not the site's home page. */
+  deepLink: (path: string, home: string) => `You entered ${path}. Crawlspace scores a site from its home page, so this report is for ${home}.`,
+  fixesHeading: "Fix these first",
+  /** Requirement 6: at 100/100 the heading says so instead of "Fix these first". */
+  noFixesHeading: "Nothing to fix",
+  noFixesBody: "Every applicable check passed.",
+  /** Requirement 8 (D-28 still holds: visible to the visitor), now a plain line under "How this site was read". */
+  dropped: (n: number) =>
+    n === 1
+      ? "1 AI suggestion was dropped because it cited a check or page that is not in this scan."
+      : `${n} AI suggestions were dropped because they cited a check or page that is not in this scan.`,
+  crawlSummary: (pages: number, scripts: number, blocked: number) =>
+    `${countOf(pages, "page request", "page requests")} and ${countOf(scripts, "script request", "script requests")}, all GET, at most one per second, as CrawlspaceBot; ${countOf(blocked, "other browser request", "other browser requests")} blocked.`,
+} as const;
+
+/**
+ * The path a visitor entered when it was not the home page ("/"), else null (PRD-04 requirement 3). The scan row
+ * keeps the address as entered; the crawl always starts at the home page (D-120).
+ */
+export function enteredDeepPath(enteredUrl: string | null | undefined): string | null {
+  if (!enteredUrl) return null;
+  try {
+    const u = new URL(enteredUrl);
+    const path = `${u.pathname}${u.search}`;
+    return path === "/" || path === "" ? null : path;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A stopped scan in plain words (PRD-04 requirements 4, 5 and 10; review 2026-11-20, UX-4, UX-6). `title` is the
+ * page heading, `plain` the sentence a marketer reads, `technical` the stored reason word for word (D-62), shown
+ * behind "Details". A robots.txt stop is a finding about the site (tone "finding"); the rest are stops.
+ */
+export interface StopView {
+  kind: "robots-all" | "robots-bot" | "robots-path" | "robots-error" | "robots-unreadable" | "home-status" | "unreachable" | "refused" | "failed" | "other";
+  tone: "finding" | "stop";
+  title: string;
+  lead: string;
+  plain: string;
+  technical: string | null;
+  /** Short status for the operator's table. */
+  operator: string;
+}
+
+const STOPPED = "This scan stopped";
+/** The stored reason exactly as written (D-62); only a closing full stop is added. */
+const verbatim = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
+const sentence = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? "" : ".") : s);
+
+export function stopView(error: string | null | undefined): StopView {
+  const m = (error ?? "").trim();
+  const reason = m.replace(/^refused:\s*/i, "");
+  const robots = /robots\.txt/i.test(m);
+  if (robots) {
+    const base = { tone: "finding" as const, lead: "Finding:", technical: verbatim(reason), operator: "Stopped: robots.txt" };
+    const dis = /disallows CrawlspaceBot( by name)? from (\S+); not scanning$/.exec(reason);
+    if (dis && dis[2] !== "/")
+      return { ...base, kind: "robots-path", title: "This site's robots.txt blocks the page its address leads to", plain: `robots.txt does not let crawlers read ${dis[2]}, which is where this address leads, so we stopped. Other parts of the site may be open.` };
+    if (dis && dis[1])
+      return { ...base, kind: "robots-bot", title: "This site's robots.txt blocks CrawlspaceBot", plain: "robots.txt names CrawlspaceBot and tells it not to read the site, so we stopped without reading any page. That rule is about this scanner only: it says nothing about other crawlers or AI agents." };
+    if (dis)
+      return { ...base, kind: "robots-all", title: "This site asks crawlers not to read it", plain: "That is a finding, not an error: robots.txt tells every crawler it does not name to stay out, so AI agents that obey it cannot read this site either unless the file lets them in by name. We stopped without reading any page." };
+    const status = /returned (\d{3}); treating as disallow-all/.exec(reason);
+    if (status)
+      return { ...base, kind: "robots-error", title: "This site's robots.txt could not be loaded", plain: `The server answered with an error (HTTP ${status[1]}) when asked for robots.txt. Crawlers are expected to treat that as "do not read", so we stopped without reading any page. Try again later.` };
+    return { ...base, kind: "robots-unreadable", title: "This site's robots.txt could not be read", plain: "We could not read robots.txt. Without it a crawler has to assume it is not welcome, so we stopped without reading any page. Try again later." };
+  }
+  const stop = { tone: "stop" as const, title: STOPPED, operator: "Failed" };
+  if (/^refused:/i.test(m)) {
+    const home = /^the home page \S+ answered HTTP (\d{3}); not scanning$/.exec(reason);
+    if (home) return { ...stop, kind: "home-status", lead: "Not scanned.", plain: `The home page answered with an error (HTTP ${home[1]}), so there was nothing to score.`, technical: verbatim(reason) };
+    if (/^could not fetch the home page/.test(reason)) return { ...stop, kind: "unreachable", lead: "Not scanned.", plain: "We could not reach the site's home page.", technical: verbatim(reason) };
+    const hint = /private|loopback|link-local|reserved|refused at connect/i.test(reason)
+      ? "We only scan public websites, so we didn't connect to it."
+      : /scheme .* not allowed/i.test(reason)
+        ? "Use an address that starts with http:// or https://."
+        : /not a valid URL|could not resolve|has no addresses/i.test(reason)
+          ? "Check the address; try one like yourstore.com."
+          : /credentials/i.test(reason)
+            ? "Leave out the user name and password."
+            : "";
+    return hint ? { ...stop, kind: "refused", lead: "Not scanned.", plain: hint, technical: verbatim(reason) } : { ...stop, kind: "refused", lead: "Not scanned.", plain: sentence(reason), technical: null };
+  }
+  if (/^scan failed:\s*/i.test(m)) return { ...stop, kind: "failed", lead: "The scan failed.", plain: sentence(m.replace(/^scan failed:\s*/i, "")), technical: null };
+  return { ...stop, kind: "other", lead: "", plain: sentence(m || "the scan did not finish"), technical: null };
+}
+
 /** `Nov 18, 2026, 4:05 PM UTC`: fixed locale and zone, so server, browser and PDF render the same text. */
 export function formatWhen(iso: string | null | undefined): string {
   if (!iso) return "";

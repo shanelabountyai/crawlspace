@@ -115,3 +115,14 @@ test("a robots-closed site is shown as a finding, not an error (D-62)", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("This site asks crawlers not to read it");
   await expect(page.getByTestId("scan-error")).toContainText("Finding:");
 });
+
+// PRD-04 requirement 3 (acceptance 3; review 2026-11-20, UX-1): a pasted deep link is scored from the home page and the report says so.
+test("a scan of /nope-404-page shows the deep-link note; a scan of / does not", async ({ page }) => {
+  await startScan(page, `http://walledshop.test:${SITES}/nope-404-page?ref=1`);
+  await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");
+  await expect(page.getByTestId("deep-link-note")).toHaveText(`iYou entered /nope-404-page?ref=1. Crawlspace scores a site from its home page, so this report is for http://walledshop.test:${SITES}/.`);
+  await expect(page.getByTestId("final-url")).toHaveText(site("walledshop.test"));
+  await startScan(page, site("walledshop.test"));
+  await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");
+  await expect(page.getByTestId("deep-link-note")).toHaveCount(0);
+});

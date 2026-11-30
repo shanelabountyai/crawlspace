@@ -130,3 +130,19 @@ test("PDF download goes through the email gate and stores the lead; the operator
   await expect(page.getByTestId("operator-login")).toBeVisible();
   expect((await page.request.get("/api/operator/export/scans")).status()).toBe(401);
 });
+
+// PRD-04 requirement 5 (acceptance 5) and requirement 8: the operator's table.
+test("operator: a robots.txt stop reads 'Stopped: robots.txt', not 'Failed'; dropped AI suggestions are noted on the scan's row", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Website address").fill(site("closed.test"));
+  await page.getByRole("button", { name: "Scan my site" }).click();
+  await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "failed");
+  const closedId = page.url().split("/").pop()!;
+  const walledId = await scanDone(page, site("walledshop.test"));
+  await signIn(page);
+  const table = page.getByTestId("operator-scans");
+  const closed = table.locator(`tr[data-scan="${closedId}"]`);
+  await expect(closed.locator(".pill")).toHaveText("◐Stopped: robots.txt");
+  await expect(closed).not.toContainText("Failed");
+  await expect(table.locator(`tr[data-scan="${walledId}"]`).getByTestId("op-dropped")).toContainText("3 AI suggestions were dropped");
+});

@@ -22,6 +22,9 @@ async function main() {
   const base = (host: string) => `http://${host}:${SITES_PORT}`;
   sites.site("goodshop.test", fixtureRoutes("good-shop", base("goodshop.test")));
   sites.site("walledshop.test", fixtureRoutes("walled-shop", base("walledshop.test")));
+  // robots.txt cases for the stopped-scan wording (PRD-04 requirement 5): only CrawlspaceBot named; the file answers 503
+  sites.site("botonly.test", { "/robots.txt": { type: "text/plain", body: "User-agent: CrawlspaceBot\nDisallow: /\n" }, "/": { body: "<h1>open to others</h1>" } });
+  sites.site("robots503.test", { "/robots.txt": { status: 503, type: "text/plain", body: "busy" }, "/": { body: "<h1>home</h1>" } });
   sites.site("closed.test", { "/robots.txt": { type: "text/plain", body: "User-agent: *\nDisallow: /\n" }, "/": { body: "<h1>closed</h1>" } });
 
   const deps: InjectedScanDeps = {

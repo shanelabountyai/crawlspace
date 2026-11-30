@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { BrandHeader } from "@/app/components/BrandBar";
 import { formatWhen } from "@/app/components/present";
-import { urlErrorText } from "@/lib/report/words";
+import { REPORT_TEXT, stopView, urlErrorText } from "@/lib/report/words";
 import { CATEGORIES, type Category } from "@/lib/checks/types";
 import { formatOutOf100, letterFor } from "@/lib/report/grade";
 import { getDb } from "@/server/db";
@@ -200,7 +200,9 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
                         <code>{s.url}</code>
                       </td>
                       <td>
-                        <Pill s={SCAN_STATUS[s.status]} />
+                        {/* a robots.txt stop is the site's answer, not a failure of the scanner (PRD-04 requirement 5) */}
+                        <Pill s={s.status === "failed" && stopView(s.error).tone === "finding" ? { word: stopView(s.error).operator, glyph: "◐", tone: "partial" } : SCAN_STATUS[s.status]} />
+                        {s.dropped > 0 ? <span className="meta" data-testid="op-dropped"> {REPORT_TEXT.dropped(s.dropped)}</span> : null}
                         {s.expired ? <span className="meta"> report expired</span> : null}
                       </td>
                       <td className="nowrap">
