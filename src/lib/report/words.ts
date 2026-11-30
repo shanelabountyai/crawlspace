@@ -1,3 +1,5 @@
+import { REPORT_RETENTION_DAYS } from "@/server/limits"; // numbers only, no server code
+
 /**
  * Display words shared by the report page and the PDF (design pass, D-48..D-63). Presentation only.
  */
@@ -25,9 +27,6 @@ export function formatWhen(iso: string | null | undefined): string {
   return `${new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d)} UTC`;
 }
 
-/** Days a report is kept (PRD-03 requirement 7). The number itself lives in src/server/limits.ts; a test keeps the two equal. */
-const RETENTION_DAYS_IN_WORDS = 90;
-
 /**
  * The two end states of a scan page that are not errors (PRD-03 requirements 7 and 9). Short proposed wording;
  * Shane edits (PRD-04).
@@ -35,7 +34,7 @@ const RETENTION_DAYS_IN_WORDS = 90;
 export const SCAN_SCREEN_TEXT = {
   expired: {
     title: "This report has expired",
-    body: `Reports are kept for ${RETENTION_DAYS_IN_WORDS} days. Scan the site again to get a new one.`,
+    body: `Reports are kept for ${REPORT_RETENTION_DAYS} days. Scan the site again to get a new one.`,
   },
   stale: {
     title: "This scan did not finish",
