@@ -129,6 +129,9 @@ describe("S10: validator, the forms the first hardening missed", () => {
     "See evil。example/guide for the steps.",
     "See evil．example/guide for the steps.",
     "See evil​.example/guide for the steps.",
+    "Open https:\u200b//evil.example/x first.",
+    "Open ht\u200btps://evil.example/x first.",
+    "Open \uff48\uff54\uff54\uff50\uff53://evil.example/x first.",
   ])("%s → dropped as unknown-url", (why) => {
     const v = validateFixes([item(why)], inputs);
     expect(v.kept).toEqual([]);

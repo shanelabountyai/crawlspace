@@ -84,7 +84,7 @@ describe("stopped-scan wording (PRD-04)", () => {
     expect(new Set(cases.map(([e]) => stopView(e).title)).size).toBe(5);
   });
 
-  it("only the 'every crawler' case says AI agents are kept out; the by-name case says the rule is about this scanner only", () => {
+  it("only the 'every crawler' case says AI agents are turned away; the by-name case says other crawlers were not checked", () => {
     expect(stopView(cases[0][0]).plain).toMatch(/AI agents that obey it are turned away too unless the file lets them in by name/);
     expect(stopView(cases[1][0]).plain).toMatch(/We did not check what the file tells other crawlers or AI agents/);
     for (const i of [1, 2, 3, 4]) expect(stopView(cases[i]![0]).plain).not.toMatch(/are turned away too/);
