@@ -1,6 +1,9 @@
 # PRD-04 — Report and fix-list copy
 
-Status: **Proposed** (2026-11-20). Source: `docs/REVIEW-2026-11-20.md` ranks 7, 8 (note), 22, 23, 24. Owner
+Status: **Built** (2026-11-30, branch `prd-04/report-copy`; Shane's answers are D-138, the build decisions D-139 to
+D-146). All sentences are still proposals: the old-and-new list is in the pull request ("Wording for Shane to review
+before deploying"). Left out: the not-found page's sentence (UX-11, not in the requirements); the templates' own
+jargon and the crawler's "using raw HTML" note (D-140). Proposed 2026-11-20. Source: `docs/REVIEW-2026-11-20.md` ranks 7, 8 (note), 22, 23, 24. Owner
 decisions: 1a (set `ANTHROPIC_API_KEY` with a spend limit), 2a now + 2b here, 3a (deep-link note).
 
 **Copy on the live product is Shane's.** Every sentence below in quotes is **proposed, Shane edits**. Requirement 2
