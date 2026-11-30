@@ -14,7 +14,7 @@ The owner's steps are under [Render](#render-chosen-host-d-65).
 | Chromium for Playwright 1.63.0 (`npx playwright install --with-deps chromium`; Chromium 153.0.8010.12 in the image, 2026-11-22) | the "readable without JS" and actionability checks render pages (D-02); Chromium never touches the network itself (D-20) and gets no app secret (PRD-01, D-109) | `src/lib/crawl/render.ts` |
 | Direct outbound HTTP(S) on any port | the crawler connects directly and ignores `HTTPS_PROXY`, so the SSRF guard sees the real destination (D-22) | `src/lib/crawl/fetcher.ts`, `ssrf.ts` |
 | A writable, persistent file for SQLite | scans, reports and leads (D-03); migrations run on start (D-26) | `DATABASE_FILE`, `src/server/db.ts` |
-| **One** app process | the scan queue, the login limiter and the PDF-gate limiter live in memory (D-29, D-38, D-39); two processes would each run their own queue against one SQLite file | `src/server/scan-service.ts` |
+| **One** app process | the scan queue, the login limiter and the scan and PDF limits live in memory (D-29, D-38, D-39, PRD-03); two processes would each run their own queue against one SQLite file | `src/server/scan-service.ts` |
 | Long-running requests are fine; scans run in the background | a scan takes up to roughly a minute (1 req/s, ≤ 15 pages) and runs after the POST returns | — |
 | HTTPS in front | the operator cookie gets `Secure` when the request is HTTPS (`x-forwarded-proto`) | `src/server/operator-auth.ts` |
 | A health check path | `GET /api/health` → 200 `{"status":"ok"}`; never opens the database or starts a scan (D-69) | `src/app/api/health/route.ts` |
@@ -26,10 +26,10 @@ The owner's steps are under [Render](#render-chosen-host-d-65).
 | `DATABASE_FILE` | `./data/crawlspace.db` | point at the persistent volume (`/data/crawlspace.db` in `render.yaml`) |
 | `PORT` | unset → 7900 | read only by the container entrypoint (D-68); Render sets it. `npm start` and `npm run dev` still use 7900 |
 | `CRAWLSPACE_OPERATOR_PASSWORD` | unset → operator page off | at least 12 characters; changing it, restarting or deploying signs everyone out (D-39, D-79) |
-| `CRAWLSPACE_TRUSTED_PROXY_HOPS` | unset → no forwarded address is trusted | not a secret. How many proxies in front of the app write to `X-Forwarded-For`, 1 to 5; anything else counts as unset. Makes the sign-in limit per client address (D-78). Find the number on the running service first: see [Operator sign-in](#operator-sign-in-read-before-step-4) |
+| `CRAWLSPACE_TRUSTED_PROXY_HOPS` | unset → no forwarded address is trusted | not a secret. How many proxies in front of the app write to `X-Forwarded-For`, 1 to 5; anything else counts as unset. Makes the sign-in limit, the scan limit and the PDF limit per client address (D-78, PRD-03); **unset, all visitors share 5 new scans and 5 PDF downloads an hour** (see [Abuse limits](#abuse-limits-capacity-and-retention-prd-03-d-127-to-d-135)). Find the number on the running service first: see [Operator sign-in](#operator-sign-in-read-before-step-4) |
 | `ANTHROPIC_API_KEY` | unset → template fix list | optional (D-25) |
 | `CRAWLSPACE_FIXLIST_MODEL` | `claude-sonnet-4-5` | optional (D-31) |
-| `CRAWLSPACE_HUBSPOT_ENABLED` | unset → off | `1` turns on the HubSpot form submission (D-05, D-36) |
+| `CRAWLSPACE_HUBSPOT_ENABLED` | unset → off | `1` turns on the HubSpot form submission (D-05, D-36), and only for visitors who tick the consent box on the gate (PRD-03) |
 | `HUBSPOT_PORTAL_ID`, `HUBSPOT_FORM_GUID` | unset | both needed when the flag is `1`; the form must have an `email` field |
 | `CRAWLSPACE_BASE_PATH` | unset → served at the root | **build time**, not a secret. Serve under a path of another site, e.g. `/agent-check` (D-103). Starts with `/`, no trailing slash, letters/digits/`-`/`_`; `next build` refuses anything else. Changing it needs a rebuild. See [Serving at a path](#serving-at-a-path-d-103-to-d-106) |
 
@@ -249,6 +249,104 @@ Each of these is a "check it on the day" item, not a known problem.
     Until step 8's check is done, `CRAWLSPACE_TRUSTED_PROXY_HOPS` stays empty and the sign-in limit is shared by all
     addresses.
 
+## Abuse limits, capacity and retention (PRD-03, D-127 to D-135)
+
+Every number is a named constant in `src/server/limits.ts`; change it there and nowhere else. No environment variable
+changes a limit. All counters are in memory on the one instance (D-29, D-70): a restart or deploy starts them from
+zero, and a second instance would count separately.
+
+| What | Number | Constant | What a visitor sees past it |
+|---|---|---|---|
+| New scans per client address per hour | 5 | `SCANS_PER_CLIENT_PER_HOUR` | HTTP 429, "The scanner has reached its hourly limit for new scans; try again later." |
+| New scans per hour, everyone together | 60 | `SCANS_PER_HOUR_TOTAL` | the same |
+| Scans waiting or running (D-29, unchanged) | 5 | `QUEUE_LIMIT` | HTTP 429, "The scanner is busy; try again in a minute." |
+| Same address submitted again | 10 minutes | `SAME_URL_REUSE_MS` | the scan already queued, running or finished for it; no new crawl, nothing counted |
+| Longest a scan may run | 10 minutes | `SCAN_DEADLINE_MS` | "The scan failed. It took too long and was stopped."; the next queued scan starts |
+| PDF downloads per scan per hour (D-38, unchanged) | 10 | `PDF_PER_SCAN_PER_HOUR` | HTTP 429, "Too many download requests for this report; try again later." |
+| PDF downloads per client address per hour | 5 | `PDF_PER_CLIENT_PER_HOUR` | HTTP 429, "Too many download requests; try again later." |
+| PDF downloads per hour, everyone together | 50 | `PDF_PER_HOUR_TOTAL` | the same |
+| Evidence text kept per item | 2,000 characters | `EVIDENCE_DETAIL_MAX_CHARS` | a longer text ends in "…" |
+| Evidence items kept per check; skipped URLs and crawl notes kept per scan (Claude's number, D-130) | 50 | `EVIDENCE_ITEMS_MAX_PER_CHECK` | one closing item says how many more were found |
+| Report kept | 90 days | `REPORT_RETENTION_DAYS` | "This report has expired" with the scan form prefilled |
+
+### The client address: set `CRAWLSPACE_TRUSTED_PROXY_HOPS` before deploying this
+
+"Per client address" uses the same address as operator sign-in (D-78): the entry of `X-Forwarded-For` that the
+trusted proxies report, IPv4 as it is, IPv6 by its /64.
+
+**While `CRAWLSPACE_TRUSTED_PROXY_HOPS` is unset, every visitor is in one shared bucket.** A typed-in
+`X-Forwarded-For` buys nothing, but it also means **all visitors together get 5 new scans and 5 PDF downloads an
+hour**, and one person can use them up. Before PRD-03 the only limit was the queue of 5. So set the variable first:
+
+1. Follow "Finding `CRAWLSPACE_TRUSTED_PROXY_HOPS` on Render" above. It needs the operator page: set
+   `CRAWLSPACE_OPERATOR_PASSWORD` if it is still off (D-72), sign in, read `/api/operator/client-address`.
+2. Set the number, deploy, check `countedAs` is your own address, and do the too-high check (step 6 there). Too high
+   is worse than unset: the client then chooses the address it is counted under, for scans and PDFs as for sign-in.
+3. If you cannot find the number, leave it unset and decide whether 5 scans an hour for everyone is acceptable, or
+   raise `SCANS_PER_CLIENT_PER_HOUR` in `src/server/limits.ts` (the total of 60 an hour still holds).
+
+Not verified: what Render puts in `X-Forwarded-For` ("Not verified" 11). Whether the variable is set on the live
+service was not known to the run that built this.
+
+**The disk is still not bounded by these numbers.** Retention is by age only and nothing caps the size of the
+database file. At the total limit, 60 scans an hour for 90 days is 129,600 kept reports; an ordinary report is tens
+of kilobytes (not measured on live data), and a page built to fill the caps can store a few megabytes per scan
+(reviewer's estimate, D-136). On the 1 GB disk (D-70) that is days of a sustained, many-address flood rather than
+minutes, but it is not "cannot fill the disk". Watch the disk; lower `SCANS_PER_HOUR_TOTAL` or
+`REPORT_RETENTION_DAYS` if it grows.
+
+Known gaps, by design or by scope: a scan stopped at its deadline keeps crawling until its own timeouts, so for
+that time two crawls can run at once; the limits forget on restart (in memory); same-URL reuse compares the whole
+address, so `/a` and `/b` of one site are two scans (the per-client and total limits still bound them); the operator's
+**Rerun** is not counted against the hourly limits and always starts a new scan (the queue limit still applies); a
+client that spreads over many addresses is held only by the totals (60 scans, 50 PDFs an hour).
+
+### Scan deadline and failures
+
+A scan still unfinished after 10 minutes is marked failed and the queue moves on. The crawl cannot be cancelled
+from outside, so it runs out on its own timeouts (worst case about 6 minutes: 15 pages x (10 s request + 15 s
+render)) and anything it returns later is dropped. If the failure itself cannot be written (database error), it is
+logged twice (`crawlspace: could not record that scan <id> failed`) and the scan page stops waiting for it one minute
+after the deadline ("This scan did not finish").
+
+What a failed scan says in public (`GET /api/scans/<id>` and the page): the crawler's and the guard's own reasons
+(`refused: …`, D-62, D-123) in their own words, or one fixed sentence ("It took too long and was stopped", "Something
+went wrong on our side"). Where a stated reason or a crawl note used to end in the error's own message
+(`robots.txt could not be read (connect ECONNREFUSED …)`), it now ends in one of seven fixed causes ("the connection
+was refused", "no answer in time", …; `PUBLIC_CAUSES` in `src/lib/report/words.ts`). The real error text is in the
+service log only, on lines starting `crawlspace: scan <id> failed` or `crawlspace: scan <id> was stopped`. Failures stored by earlier versions with raw error text are served as the fixed
+sentence too; the database rows themselves are not rewritten.
+
+### Retention
+
+At start-up, and then at most every 6 hours after a scan finishes, reports whose scan is older than 90 days have
+their scorecard, fix list and crawl summary emptied. **Kept:** the scan row (site, status, dates), the score, and
+every lead. The operator page still lists the scan with its score and says "report expired"; its report link shows
+"This report has expired" with the scan form prefilled; no PDF can be made from it. Each run that empties something
+logs `crawlspace: emptied N report(s) older than 90 days`.
+
+- **The first deploy of this version prunes every report older than 90 days at start-up.** The live service was
+  first deployed on 2026-11-19, so nothing there is that old before 2027-02-17. There is no undo: back the file up
+  first if you want old reports kept (step 9 of the owner's steps).
+- No schema change and no migration: the three text columns hold an empty string.
+- SQLite reuses the freed space for new rows; the file on disk does not shrink (no `VACUUM` is run).
+- Leads are never deleted by this. Deleting a lead on request is still a manual database edit.
+
+### HubSpot consent
+
+`CRAWLSPACE_HUBSPOT_ENABLED` stays off by default, and then nothing changes on the gate. With it on, the PDF gate
+shows one unticked checkbox ("Also add my email to Lab Intelligence's contact list in HubSpot. Optional: the PDF
+downloads either way."; wording proposed, yours to edit in `src/lib/report/words.ts`). Without the tick the PDF still
+downloads and the email is stored in Crawlspace only, with HubSpot status "Not sent: no consent" on the operator page
+(`no-consent` in the CSV). With the tick it is submitted as before (D-36). No double opt-in and no mail provider.
+Never called live: tests replace the HTTP call.
+
+### Not verified (PRD-03)
+
+Anything on Render or the live site: the client address behind Render's proxy, memory with a scan that runs to its
+deadline, the first start-up prune on the real database, HubSpot. The limits were tested against the route handlers
+and services directly; the browser tests run with the hourly limits raised in the test harness.
+
 ## Headless browser isolation (PRD-01 Phase A, D-108 to D-111)
 
 Added 2026-11-22. Nothing deployed. What changed in how Chromium and the image run, and what to look for on Render.
@@ -363,6 +461,8 @@ default is unchanged (unset).
 - [ ] Then set `CRAWLSPACE_OPERATOR_PASSWORD` (long, random) and sign in once over HTTPS.
 - [ ] Find and set `CRAWLSPACE_TRUSTED_PROXY_HOPS` (step 8). Until then anyone can keep the operator locked out with
       10 wrong passwords every 15 minutes (D-78).
+- [ ] **Do that before deploying PRD-03**: until it is set, all visitors together get 5 new scans and 5 PDF downloads
+      an hour (see "Abuse limits, capacity and retention").
 - [ ] Decide whether to flip HubSpot on; if so create the form (with an `email` field), set the three variables,
       submit one test email and check it arrives in HubSpot (never tested live in the build runs).
 - [ ] Decide what the gate note under the email field should say about privacy, and link a privacy page if one
@@ -370,4 +470,5 @@ default is unchanged (unset).
 - [ ] Back up the SQLite file on a schedule; it holds lead emails.
 - [ ] Optional: set `ANTHROPIC_API_KEY` and run one scan to see the AI-written fix list (D-25).
 - [ ] Optional: verify AI user agents into `rules/agents.json` (D-10); until then check A2 is N/A on real scans.
-- [ ] Load test lightly: the queue takes one scan at a time and refuses beyond 5 waiting (HTTP 429).
+- [ ] Load test lightly: the queue takes one scan at a time and refuses beyond 5 waiting (HTTP 429); since PRD-03 a
+      client address also gets at most 5 new scans an hour, so a load test from one machine stops there.

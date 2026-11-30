@@ -1,5 +1,53 @@
 # Crawlspace — next
 
+## PRD-03: abuse limits, capacity and retention (scheduled run, 2026-11-30, branch `prd-03/abuse-capacity-retention`)
+
+One pull request ("Crawlspace: PRD-03 abuse limits, capacity and retention"), base `main` (13e02b0, not moved). Whether
+it was merged is in the PR and in the PRD-04 section above this one, if there is one. **Nothing was deployed**; no
+Render or other hosting setting, environment variable or secret was touched; HubSpot and the model were never called.
+**No schema change, no migration.** Your answers to the open questions are recorded as D-127.
+
+- **Built (all 10 requirements, each with tests that failed first):**
+  1. 5 new scans per client address per hour (the D-78 address, IPv6 by /64) and 60 an hour in total.
+  2. The same address submitted again within 10 minutes gets the scan already queued, running or finished.
+  3. PDF gate: count and insert in one transaction (20 posts at once on one scan stored 20 leads before, 10 now);
+     5 per client and 50 in total per hour; 10 per scan stays.
+  4. HubSpot only after the visitor ticks an unticked box; the box is shown only when HubSpot is on (D-132).
+  5. Stored evidence clipped: 2,000 characters per text, 50 items per check, also URLs, skipped links and notes
+     (1 MB `<h1>` on 3 pages: 2,106,537 characters stored before, under 100,000 now; same score and statuses).
+  6. Retention: after 90 days a report's contents are emptied; the scan row, score and leads stay; its link says
+     "This report has expired" with the form prefilled.
+  7. A scan is stopped after 10 minutes and the queue moves on; a failure that cannot be recorded is logged; the
+     page stops waiting a minute later.
+  8. Public failures are fixed sentences; raw error text is in the log only, also for rows stored earlier.
+- **Unchanged:** CS-01..CS-05, D-34 bands, weights, checks, every fixture and `expected.json`, the Prisma schema,
+  the crawler (`src/lib/crawl`).
+- **Existing tests changed:** two calls in `tests/server/lead-service.test.ts` now pass `{ consent: true }` (the sent
+  and failed HubSpot paths need the tick now). Nothing deleted, skipped or weakened.
+- **Independent review (D-136):** 4 must-fix, 5 should-fix, 7 nits. All 4 must-fix fixed with tests. Recorded, not
+  changed: reuse is per address, not per site; a crawl stopped at its deadline runs out on its own timeouts; the
+  disk is not hard-bounded (retention is by age); the rest is in D-136.
+- **Gate before (main, 13e02b0):** `npm ci` 0 (Prisma schema engine stubbed, D-99), lint 0, typecheck 0, `npm test`
+  612/612 (33 files), build 0, `npm run e2e` 23/23, base-path build 0, `npm run e2e:base-path` 4/4.
+- **Gate after (branch):** `npm ci` 0 (lockfile unchanged), lint 0, typecheck 0, `npm test` 709/709 (38 files),
+  build 0, `npm run e2e` 23/23, base-path build 0, `npm run e2e:base-path` 4/4. CI results are in the PR body.
+- **Not verified:** anything on Render or the live site; `scripts/check-migrations.sh` and the Docker image locally
+  (CI decides); the client address behind Render's proxy; the consent box in a browser or with axe (the test harness
+  keeps HubSpot off; it is tested by rendering the component); the expired and "did not finish" screens in a browser
+  (unit-tested); a real phone; a screen reader. The browser tests run with the hourly limits raised in the harness.
+
+**Your hand steps, in order:**
+
+1. You: **before deploying this**, find and set `CRAWLSPACE_TRUSTED_PROXY_HOPS` on Render (`docs/DEPLOY.md`
+   "Abuse limits, capacity and retention"). Until it is set, **all visitors together get 5 new scans and 5 PDF
+   downloads an hour**. It needs the operator page on (password set) to read `/api/operator/client-address`.
+2. You: read the new sentences (PR body, "New visitor-facing sentences"); PRD-04 owns the final wording.
+3. You: start a manual deploy on Render, scan one site you own twice within 10 minutes (the second submit should
+   open the same report), and download its PDF.
+4. You, if you want them changed: 50 evidence items per check (D-130, my number); reuse per address or per site
+   (D-129); the consent box hidden while HubSpot is off (D-132).
+5. You: watch the disk. The limits slow a flood; they do not cap the database file (D-130, D-136).
+
 ## PRD-02 merged; flaky operator test fixed (2026-11-24, branch `fix/operator-auth-flaky-test`)
 
 - **PRD-02 is on main:** PR #17 was merged by Claude on your instruction in chat on 2026-11-24 (merge commit ebc62a3;

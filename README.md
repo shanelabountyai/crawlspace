@@ -29,11 +29,13 @@ Failed and partial checks become a ranked fix list (`src/lib/fixlist/`). With `A
 | `ANTHROPIC_API_KEY` | unset → templates | enables the AI-written fix list |
 | `CRAWLSPACE_FIXLIST_MODEL` | `claude-sonnet-4-5` | model for the fix list (D-31) |
 | `CRAWLSPACE_OPERATOR_PASSWORD` | unset → `/operator` off | operator page password, at least 12 characters (D-39) |
-| `CRAWLSPACE_TRUSTED_PROXY_HOPS` | unset → trust no forwarded address | how many proxies in front of the app write to `X-Forwarded-For` (1 to 5); sign-in attempts are then limited per client address (D-78). Set it only after checking on the host: too high is worse than unset (`docs/DEPLOY.md`) |
-| `CRAWLSPACE_HUBSPOT_ENABLED` | unset → off | `1` also submits PDF-gate emails to a HubSpot form (D-05, D-36) |
+| `CRAWLSPACE_TRUSTED_PROXY_HOPS` | unset → trust no forwarded address | how many proxies in front of the app write to `X-Forwarded-For` (1 to 5); sign-in attempts, new scans and PDF downloads are then limited per client address (D-78, PRD-03); unset, all visitors share one bucket (5 new scans an hour). Set it only after checking on the host: too high is worse than unset (`docs/DEPLOY.md`) |
+| `CRAWLSPACE_HUBSPOT_ENABLED` | unset → off | `1` also submits PDF-gate emails to a HubSpot form (D-05, D-36), only when the visitor ticks the consent box (PRD-03) |
 | `HUBSPOT_PORTAL_ID`, `HUBSPOT_FORM_GUID` | unset | the HubSpot form, needed only when the flag is `1` |
 
 No variable can relax the SSRF guard (D-23, D-27).
+
+Limits (PRD-03; numbers in `src/server/limits.ts`, in memory on the one instance): 5 new scans per client address per hour and 60 in total; the same address submitted again within 10 minutes gets the existing scan; a scan is stopped after 10 minutes; PDF downloads 10 per scan, 5 per client and 50 in total per hour; stored evidence is clipped at 2,000 characters; after 90 days a report's contents are emptied (the scan row, score and leads stay). Details and what is not verified: `docs/DEPLOY.md` "Abuse limits, capacity and retention".
 
 Fixtures live in `fixtures/sites/<name>/` (raw + rendered HTML, robots.txt, sitemap, llms.txt, `expected.json`); recorded model replies for tests in `fixtures/llm/`. Weights are data: `rules/weights.json`. The AI user-agent list (`rules/agents.json`) only holds entries verified against official docs; it is empty until verified (D-10), so A2 shows N/A on real scans.
 
