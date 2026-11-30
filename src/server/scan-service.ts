@@ -1,39 +1,78 @@
 import { assertAllowed, CrawlRefused, normaliseStartUrl, scanUrl, SsrfError, type CrawlOptions } from "@/lib/crawl";
 import { generateFixList, type FixListModel } from "@/lib/fixlist";
+import { publicReason, SCAN_LIMIT_TEXT } from "@/lib/report/words";
 import { modelFromEnv } from "./anthropic-model";
 import { injectedDeps } from "./crawl-options";
 import { getDb } from "./db";
 import { hubspotFromEnv } from "./hubspot";
 import { LeadService } from "./lead-service";
-import { LeadStore, ScanStore, summariseCrawl } from "./store";
+import { HOUR_MS, PRODUCTION_PDF_LIMITS, PRODUCTION_SCAN_LIMITS, PRUNE_EVERY_MS, QUEUE_LIMIT, REPORT_RETENTION_DAYS, SCAN_DEADLINE_MS, WindowCounter, type PdfLimits, type ScanLimits } from "./limits";
+import { clipScorecard, LeadStore, ScanStore, summariseCrawl } from "./store";
 
-/** Scans waiting or running at once (D-29). */
-export const QUEUE_LIMIT = 5;
+export { QUEUE_LIMIT } from "./limits";
 export const MAX_URL_LENGTH = 2048;
 
-export type SubmitResult = { ok: true; id: string; url: string } | { ok: false; status: 400 | 429; error: string };
+export type SubmitResult = { ok: true; id: string; url: string; reused?: true } | { ok: false; status: 400 | 429; error: string };
+
+export interface SubmitOptions {
+  /** The bucket this submit is counted in: `clientKey(req)` (D-78). Absent → the shared bucket. */
+  client?: string;
+  /** The signed-in operator's rerun (D-40): always a new scan, not counted against the hourly limits. The queue limit still applies. */
+  operator?: boolean;
+}
 
 export interface ScanServiceDeps {
   crawl?: Pick<CrawlOptions, "guard" | "render" | "renderer">;
   model?: FixListModel | null;
   queueLimit?: number;
+  /** Hourly limits, same-URL reuse and the deadline (PRD-03). Absent → no hourly limit, no reuse, the default deadline. */
+  limits?: ScanLimits;
+  /** Milliseconds, for the limit windows (tests). */
+  now?: () => number;
+  /** The scanner (tests inject one that needs no site, or never finishes). */
+  scan?: typeof scanUrl;
+  /** Where failures are logged with their real cause; the cause never goes into the stored, public error (SEC-9). */
+  log?: (message: string, cause?: unknown) => void;
 }
 
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
+/** The bucket of a request whose address is unknown; the same word operator sign-in uses (D-78). */
+const SHARED = "shared";
+const ALL = "all";
+
+/** A scan recently started for an address. `id` is a promise so submits that arrive while the row is being written wait for the same one. */
+type Recent = { at: number; id: Promise<string>; scanId?: string };
 
 /**
  * Web scans. Same path as the CLI: normaliseStartUrl + assertAllowed (SSRF guard) up front, then scanUrl
  * (crawl + engine) and the fix list. One crawl at a time, in process (D-29).
+ *
+ * Limits (PRD-03, D-127, D-128): after the guard has passed, one synchronous step checks every limit and takes every
+ * place it needs (per-client hour, total hour, queue), so submits that arrive together cannot all slip under a limit
+ * (the D-92 pattern). Only accepted new scans are counted; a refused submit costs nothing.
+ *
+ * Same-URL reuse (requirement 3, D-129): a submit for an address that was accepted inside the window gets that scan's
+ * id (queued, running or finished) and costs nothing. A scan that failed is forgotten, so a retry crawls again.
+ * Kept in memory like the limits: a restart forgets it.
  */
 export class ScanService {
   private chain: Promise<void> = Promise.resolve();
   private pending = 0;
+  private readonly perClient = new WindowCounter(HOUR_MS);
+  private readonly total = new WindowCounter(HOUR_MS);
+  private readonly recent = new Map<string, Recent>();
+  private lastPrune = Number.NEGATIVE_INFINITY;
 
   constructor(readonly store: ScanStore, private readonly deps: ScanServiceDeps = {}) {}
 
-  async submit(input: unknown): Promise<SubmitResult> {
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
+  }
+
+  private log(message: string, cause?: unknown): void {
+    (this.deps.log ?? ((m, c) => (c === undefined ? console.error(m) : console.error(m, c))))(message, cause);
+  }
+
+  async submit(input: unknown, opts: SubmitOptions = {}): Promise<SubmitResult> {
     if (typeof input !== "string" || !input.trim()) return { ok: false, status: 400, error: "enter a website address" };
     if (input.length > MAX_URL_LENGTH) return { ok: false, status: 400, error: "that address is too long" };
     let url: string;
@@ -41,20 +80,50 @@ export class ScanService {
       url = normaliseStartUrl(input);
       await assertAllowed(url, this.deps.crawl?.guard); // CS-03: refused before any row, queue slot or connection
     } catch (e) {
-      if (e instanceof SsrfError) return { ok: false, status: 400, error: `refused: ${e.message}` };
+      if (e instanceof SsrfError) return { ok: false, status: 400, error: `refused: ${publicReason(e.message)}` };
       throw e;
     }
-    if (this.pending >= (this.deps.queueLimit ?? QUEUE_LIMIT)) return { ok: false, status: 429, error: "the scanner is busy; try again in a minute" };
+    const limits = opts.operator ? {} : (this.deps.limits ?? {});
+    const reuseMs = limits.reuseWindowMs ?? 0;
+    for (;;) {
+      const hit = reuseMs > 0 ? this.recent.get(url) : undefined;
+      if (!hit || this.now() - hit.at >= reuseMs) break;
+      try {
+        const id = await hit.id;
+        if (this.recent.get(url) === hit) return { ok: true, id, url, reused: true };
+      } catch {
+        // the row it pointed at could not be written; look again
+      }
+    }
+    // From here to the reservations nothing is awaited.
+    const now = this.now();
+    const client = opts.client ?? SHARED;
+    if (limits.perClientPerHour !== undefined && this.perClient.count(client, now) >= limits.perClientPerHour) return { ok: false, status: 429, error: SCAN_LIMIT_TEXT.hourly };
+    if (limits.totalPerHour !== undefined && this.total.count(ALL, now) >= limits.totalPerHour) return { ok: false, status: 429, error: SCAN_LIMIT_TEXT.hourly };
+    if (this.pending >= (this.deps.queueLimit ?? QUEUE_LIMIT)) return { ok: false, status: 429, error: SCAN_LIMIT_TEXT.busy };
     // Take the slot before the first await, so submits that arrive together cannot all pass the check (review 2026-11-20, CQ-1)
     this.pending++;
+    const giveBack = [limits.perClientPerHour !== undefined ? this.perClient.take(client, now) : null, limits.totalPerHour !== undefined ? this.total.take(ALL, now) : null];
+    const creating = this.store.create(url);
+    const entry: Recent = { at: now, id: creating };
+    if (reuseMs > 0) {
+      for (const [k, v] of this.recent) if (now - v.at >= reuseMs) this.recent.delete(k);
+      this.recent.set(url, entry);
+    }
     let id: string;
     try {
-      id = await this.store.create(url);
+      id = await creating;
     } catch (e) {
       this.pending--;
+      for (const give of giveBack) give?.();
+      if (this.recent.get(url) === entry) this.recent.delete(url);
       throw e;
     }
-    this.chain = this.chain.then(() => this.run(id, url)).finally(() => {
+    entry.scanId = id;
+    this.chain = this.chain
+      .then(() => this.run(id, url))
+      .catch((e: unknown) => this.log(`crawlspace: scan ${id} ended with an error nothing handled`, e)) // keeps the queue alive
+      .finally(() => {
       this.pending--;
     });
     return { ok: true, id, url };
@@ -65,15 +134,94 @@ export class ScanService {
     return this.chain;
   }
 
+  /** A failed scan is not handed out again for the same address: the next submit crawls afresh (D-129). */
+  private forget(id: string, url: string): void {
+    if (this.recent.get(url)?.scanId === id) this.recent.delete(url);
+  }
+
+  /**
+   * Record a failure. An error here is logged, never swallowed (requirement 9); after one more try the row is left as
+   * it is, and the scan page stops waiting for it on its own clock (SCAN_STALE_GRACE_MS).
+   */
+  private async fail(id: string, url: string, why: string): Promise<void> {
+    this.forget(id, url);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await this.store.markFailed(id, why);
+        return;
+      } catch (e) {
+        this.log(`crawlspace: could not record that scan ${id} failed (attempt ${attempt} of 2)`, e);
+      }
+    }
+  }
+
+  /**
+   * One scan, with an overall deadline (requirement 8): when it passes, the scan is failed with a fixed reason and the
+   * queue moves on. The crawl itself cannot be cancelled from here; it runs out on its own timeouts (about 6 minutes
+   * at worst) and whatever it returns after the deadline is dropped.
+   */
   private async run(id: string, url: string): Promise<void> {
-    try {
+    const deadlineMs = this.deps.limits?.deadlineMs ?? SCAN_DEADLINE_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let late = false;
+    const deadline = new Promise<"deadline">((resolve) => {
+      timer = setTimeout(() => resolve("deadline"), deadlineMs);
+    });
+    const work = (async () => {
       await this.store.markRunning(id);
-      const { card, report } = await scanUrl(url, { ...(this.deps.crawl ?? {}) });
-      const fixList = await generateFixList(card, { model: this.deps.model ?? null });
-      await this.store.markDone(id, card, fixList, summariseCrawl(report));
+      // Production has no `deps.scan`: the one scanner, scanUrl, as for the CLI (tests/unit/single-path.test.ts)
+      const { card, report } = this.deps.scan ? await this.deps.scan(url, { ...(this.deps.crawl ?? {}) }) : await scanUrl(url, { ...(this.deps.crawl ?? {}) });
+      // Clipped before the fix list is written, so templates and the model prompt are built from bounded evidence
+      // (requirement 6); the scores are final by now and are not recomputed.
+      const clipped = clipScorecard(card);
+      if (late) return "late" as const; // stopped at its deadline: no model call for a result that will be dropped
+      const fixList = await generateFixList(clipped, { model: this.deps.model ?? null });
+      if (late) return "late" as const;
+      await this.store.markDone(id, clipped, fixList, summariseCrawl(report));
+      return "done" as const;
+    })();
+    try {
+      const outcome = await Promise.race([work, deadline]);
+      if (outcome === "deadline") {
+        late = true;
+        work.catch((e: unknown) => this.log(`crawlspace: scan ${id} failed after its deadline`, e));
+        this.log(`crawlspace: scan ${id} passed the ${deadlineMs} ms deadline and was stopped`);
+        await this.fail(id, url, "failed:timeout");
+      }
     } catch (e) {
-      const why = e instanceof CrawlRefused || e instanceof SsrfError ? `refused: ${message(e)}` : `scan failed: ${message(e)}`;
-      await this.store.markFailed(id, why).catch(() => undefined);
+      if (e instanceof CrawlRefused || e instanceof SsrfError) {
+        // The crawler's and the guard's own stated reasons (D-62, D-123): stored and shown as written, except that a
+        // raw error message at the end of one is replaced by a fixed cause and logged instead (D-136).
+        const reason = publicReason(e.message);
+        if (reason !== e.message) this.log(`crawlspace: scan ${id} was stopped`, e);
+        await this.fail(id, url, `refused: ${reason}`);
+      } else {
+        // Anything else is unexpected: a fixed category is stored, the real text goes to the server log only (SEC-9).
+        this.log(`crawlspace: scan ${id} failed`, e);
+        await this.fail(id, url, "failed:internal");
+      }
+    } finally {
+      clearTimeout(timer);
+      await this.prune();
+    }
+  }
+
+  /**
+   * Retention (requirement 7): empty reports older than REPORT_RETENTION_DAYS. Runs at start-up (`getScanService`) and
+   * after a scan, at most once every PRUNE_EVERY_MS; no timer is kept. Never throws: a failed prune is logged and tried
+   * again next time. The age is measured on the wall clock; `deps.now` only spaces the runs.
+   */
+  async prune(): Promise<number> {
+    const now = this.now();
+    if (now - this.lastPrune < PRUNE_EVERY_MS) return 0;
+    this.lastPrune = now;
+    try {
+      const n = await this.store.pruneReports(new Date(Date.now() - REPORT_RETENTION_DAYS * 24 * HOUR_MS));
+      if (n > 0) this.log(`crawlspace: emptied ${n} report(s) older than ${REPORT_RETENTION_DAYS} days; the scan rows and leads are kept`);
+      return n;
+    } catch (e) {
+      this.log("crawlspace: could not prune old reports", e);
+      return 0;
     }
   }
 }
@@ -81,13 +229,22 @@ export class ScanService {
 const KEY = Symbol.for("crawlspace.scanService");
 type Holder = { [KEY]?: Promise<ScanService> };
 
-/** Production wiring: real SSRF guard and the env-configured model, unless the e2e harness injected test deps (D-27). */
+/**
+ * Production wiring: real SSRF guard, the env-configured model and the production limits, unless the e2e harness
+ * injected test deps in process (D-27). No environment variable can change a limit.
+ */
 export function resolveDeps(): ScanServiceDeps {
   const injected = injectedDeps();
   return {
     crawl: injected?.crawl ? { guard: injected.crawl.guard } : {},
     model: injected && "model" in injected ? (injected.model ?? null) : modelFromEnv(),
+    limits: injected?.scanLimits ?? PRODUCTION_SCAN_LIMITS,
   };
+}
+
+/** The PDF gate's limits: the production numbers unless the e2e harness injected its own in process (D-27). */
+export function resolvePdfLimits(): PdfLimits {
+  return injectedDeps()?.pdfLimits ?? PRODUCTION_PDF_LIMITS;
 }
 
 export function getScanService(): Promise<ScanService> {
@@ -95,7 +252,9 @@ export function getScanService(): Promise<ScanService> {
   g[KEY] ??= (async () => {
     const store = new ScanStore(getDb());
     await store.failInterrupted();
-    return new ScanService(store, resolveDeps());
+    const svc = new ScanService(store, resolveDeps());
+    await svc.prune(); // reports past the retention age (PRD-03 requirement 7); logged, never fatal
+    return svc;
   })().catch((e: unknown) => {
     delete g[KEY]; // retry on the next request instead of failing until a restart (review 2026-11-20, CQ-6)
     throw e;
@@ -111,7 +270,7 @@ export function getLeadService(): Promise<LeadService> {
   const g = globalThis as LeadHolder;
   g[LEADS_KEY] ??= (async () => {
     const svc = await getScanService();
-    return new LeadService(svc.store, new LeadStore(getDb()), hubspotFromEnv());
+    return new LeadService(svc.store, new LeadStore(getDb()), hubspotFromEnv(), undefined, resolvePdfLimits());
   })().catch((e: unknown) => {
     delete g[LEADS_KEY]; // same as getScanService (CQ-6)
     throw e;

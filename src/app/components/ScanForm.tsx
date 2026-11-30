@@ -5,8 +5,11 @@ import { useState, type FormEvent } from "react";
 import { plainError } from "./present";
 import { withBasePath } from "@/lib/base-path";
 
-/** Scan form (Form.dc.html, PhoneForm.dc.html). Posts natively without JS; with JS shows refusals in place. */
-export function ScanForm({ initialError }: { initialError?: string | null }) {
+/**
+ * Scan form (Form.dc.html, PhoneForm.dc.html). Posts natively without JS; with JS shows refusals in place.
+ * `initialUrl` prefills the field where scanning the same site again is the next step (expired report, PRD-03).
+ */
+export function ScanForm({ initialError, initialUrl }: { initialError?: string | null; initialUrl?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [busy, setBusy] = useState(false);
@@ -48,6 +51,7 @@ export function ScanForm({ initialError }: { initialError?: string | null }) {
             inputMode="url"
             autoComplete="url"
             placeholder="yourstore.com"
+            defaultValue={initialUrl}
             required
             spellCheck={false}
             aria-invalid={msg ? true : undefined}

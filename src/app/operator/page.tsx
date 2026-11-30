@@ -29,6 +29,7 @@ const SCAN_STATUS = {
 } as const;
 const HUBSPOT = {
   off: { word: "Off", glyph: "–", tone: "na" },
+  "no-consent": { word: "Not sent: no consent", glyph: "–", tone: "na" },
   sent: { word: "Sent", glyph: "✓", tone: "pass" },
   failed: { word: "Failed", glyph: "✕", tone: "fail" },
 } as const;
@@ -200,6 +201,7 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
                       </td>
                       <td>
                         <Pill s={SCAN_STATUS[s.status]} />
+                        {s.expired ? <span className="meta"> report expired</span> : null}
                       </td>
                       <td className="nowrap">
                         <strong>{s.status === "done" ? formatOutOf100(s.overall) : ""}</strong>
@@ -219,7 +221,7 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
                           <Link href={`/scans/${s.id}`} aria-label={`Report for ${s.url}, ${formatWhen(s.createdAt)}`}>
                             Report
                           </Link>
-                          {s.status === "done" ? (
+                          {s.status === "done" && !s.expired ? (
                             <a href={withBasePath(`/api/operator/scans/${s.id}/pdf`)} download aria-label={`PDF for ${s.url}, ${formatWhen(s.createdAt)}`}>
                               PDF
                             </a>

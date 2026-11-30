@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import type { CrawlReport } from "@/lib/crawl";
 import type { FixList } from "@/lib/fixlist";
+import { publicReason, publicScanError } from "@/lib/report/words";
 import type { Scorecard } from "@/lib/scan";
 import type { Db } from "./db";
+import { EVIDENCE_DETAIL_MAX_CHARS, EVIDENCE_ITEMS_MAX_PER_CHECK, FIX_TEXT_MAX_CHARS } from "./limits";
 
 export const SCAN_STATUSES = ["queued", "running", "done", "failed"] as const;
 export type ScanStatus = (typeof SCAN_STATUSES)[number];
@@ -37,6 +39,8 @@ export interface ScanView {
   startedAt: string | null;
   finishedAt: string | null;
   report: ReportView | null;
+  /** True when this scan finished with a report that has since been emptied (older than REPORT_RETENTION_DAYS). */
+  expired: boolean;
 }
 
 export function summariseCrawl(report: CrawlReport): CrawlSummary {
@@ -47,6 +51,83 @@ export function summariseCrawl(report: CrawlReport): CrawlSummary {
     skipped: report.skipped.map((s) => ({ ...s })),
     notes: [...report.notes],
     rendered: report.rendered,
+  };
+}
+
+/** At most `max` characters; a cut text ends in "…" so a reader can tell. Never cuts a surrogate pair in half. */
+export function clipText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  let end = max - 1;
+  const last = text.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end--;
+  return `${text.slice(0, end)}…`;
+}
+
+const MORE_EVIDENCE = /^\d+ more items like these were found and not kept$/;
+const MORE_SKIPPED = /^\d+ more were skipped and not kept$/;
+const MORE_NOTES = /^\d+ more notes were not kept$/;
+
+/** The first `max` items plus one closing item that counts the rest. A list already closed that way is left as it is, so clipping twice equals clipping once. */
+function capList<T>(items: T[], max: number, isClosing: (item: T) => boolean, closing: (more: number) => T): T[] {
+  if (items.length <= max) return items;
+  if (items.length === max + 1 && isClosing(items[max]!)) return items;
+  return [...items.slice(0, max), closing(items.length - max)];
+}
+
+/**
+ * Bound what one scan can put in the database (PRD-03 requirement 6; review 2026-11-20, CQ-5): a site decides how
+ * long its headings, field names, URLs and error texts are and how many findings a page has, and all of them are
+ * quoted in evidence. Works on copies, after the engine has scored: status, weight, score and category totals are
+ * passed through untouched (CS-01, CS-05).
+ */
+export function clipScorecard(card: Scorecard): Scorecard {
+  const max = EVIDENCE_DETAIL_MAX_CHARS;
+  return {
+    ...card,
+    checks: card.checks.map((c) => ({
+      ...c,
+      evidence: capList(
+        c.evidence,
+        EVIDENCE_ITEMS_MAX_PER_CHECK,
+        (e) => e.url === undefined && MORE_EVIDENCE.test(e.detail),
+        (more) => ({ detail: `${more} more items like these were found and not kept` }),
+      ).map((e) => ({
+        ...e,
+        detail: clipText(e.detail, max),
+        ...(e.url === undefined ? {} : { url: clipText(e.url, max) }),
+        ...(e.selector === undefined ? {} : { selector: clipText(e.selector, max) }),
+      })),
+    })),
+  };
+}
+
+export function clipFixList(fixList: FixList): FixList {
+  return {
+    ...fixList,
+    items: fixList.items.map((f) => ({
+      ...f,
+      title: clipText(f.title, FIX_TEXT_MAX_CHARS),
+      why: clipText(f.why, FIX_TEXT_MAX_CHARS),
+      how: clipText(f.how, FIX_TEXT_MAX_CHARS),
+      evidenceUrls: f.evidenceUrls.slice(0, EVIDENCE_ITEMS_MAX_PER_CHECK).map((u) => clipText(u, EVIDENCE_DETAIL_MAX_CHARS)),
+    })),
+    dropped: { ...fixList.dropped, items: fixList.dropped.items.slice(0, EVIDENCE_ITEMS_MAX_PER_CHECK).map((d) => ({ ...d, detail: clipText(d.detail, EVIDENCE_DETAIL_MAX_CHARS) })) },
+    ...(fixList.note === undefined ? {} : { note: clipText(fixList.note, EVIDENCE_DETAIL_MAX_CHARS) }),
+  };
+}
+
+/** Also where a note's raw error tail becomes a fixed cause (`publicReason`), so it is neither stored nor served. */
+export function clipCrawl(crawl: CrawlSummary): CrawlSummary {
+  const max = EVIDENCE_DETAIL_MAX_CHARS;
+  return {
+    ...crawl,
+    skipped: capList(
+      crawl.skipped,
+      EVIDENCE_ITEMS_MAX_PER_CHECK,
+      (s) => s.url === "" && MORE_SKIPPED.test(s.reason),
+      (more) => ({ url: "", reason: `${more} more were skipped and not kept` }),
+    ).map((s) => ({ url: clipText(s.url, max), reason: clipText(publicReason(s.reason), max) })),
+    notes: capList(crawl.notes, EVIDENCE_ITEMS_MAX_PER_CHECK, (n) => MORE_NOTES.test(n), (more) => `${more} more notes were not kept`).map((n) => clipText(publicReason(n), max)),
   };
 }
 
@@ -72,19 +153,21 @@ export class ScanStore {
     return id;
   }
 
+  /** Only a queued scan starts: one that was failed at its deadline, or finished, is not turned back (PRD-03 requirement 8). */
   async markRunning(id: string): Promise<void> {
-    await this.db.scan.update({ where: { id }, data: { status: "running", startedAt: this.now() } });
+    await this.db.scan.updateMany({ where: { id, status: "queued" }, data: { status: "running", startedAt: this.now() } });
   }
 
+  /** Everything is clipped here, whoever calls (PRD-03 requirement 6); the score columns are copied from the scorecard as computed. */
   async markDone(id: string, card: Scorecard, fixList: FixList, crawl: CrawlSummary): Promise<void> {
     const report = {
       finalUrl: card.url,
       siteType: card.siteType,
       rubricVersion: card.rubricVersion,
       overall: card.overall,
-      scorecard: JSON.stringify(card),
-      fixList: JSON.stringify(fixList),
-      crawl: JSON.stringify(crawl),
+      scorecard: JSON.stringify(clipScorecard(card)),
+      fixList: JSON.stringify(clipFixList(fixList)),
+      crawl: JSON.stringify(clipCrawl(crawl)),
     };
     await this.db.$transaction([
       this.db.report.upsert({ where: { scanId: id }, create: { scanId: id, ...report }, update: report }),
@@ -92,8 +175,12 @@ export class ScanStore {
     ]);
   }
 
+  /**
+   * `error` is "refused: <the crawler's or the guard's stated reason>" or "failed:<code>" (`SCAN_FAILURE_TEXT`); what
+   * is served in public goes through `publicScanError` on the way out. A finished scan is left alone.
+   */
   async markFailed(id: string, error: string): Promise<void> {
-    await this.db.scan.update({ where: { id }, data: { status: "failed", error: error.slice(0, 2000), finishedAt: this.now() } });
+    await this.db.scan.updateMany({ where: { id, status: { in: ["queued", "running"] } }, data: { status: "failed", error: error.slice(0, 2000), finishedAt: this.now() } });
   }
 
   /** On startup: scans left queued or running by a previous process will never finish (D-29). */
@@ -105,20 +192,40 @@ export class ScanStore {
     return r.count;
   }
 
+  /**
+   * Retention (PRD-03 requirement 7, D-131): empty the scorecard, fix list and crawl summary of every report whose scan
+   * was created before `olderThan`. The scan row (site, status, dates), the report's score columns and all leads stay,
+   * so operator history is kept (D-40). An emptied report reads as `expired`. Needs no schema change: the three
+   * columns hold "" instead of JSON. Safe to run again, and on rows written by any earlier version. Returns how many
+   * reports were emptied. SQLite reuses the freed pages; the file itself does not shrink.
+   */
+  async pruneReports(olderThan: Date): Promise<number> {
+    let pruned = 0;
+    for (;;) {
+      const batch = await this.db.report.findMany({ where: { scorecard: { not: "" }, scan: { createdAt: { lt: olderThan } } }, select: { scanId: true }, take: 200 });
+      if (batch.length === 0) return pruned;
+      const r = await this.db.report.updateMany({ where: { scanId: { in: batch.map((b) => b.scanId) } }, data: { scorecard: "", fixList: "", crawl: "" } });
+      pruned += r.count;
+      if (r.count === 0) return pruned; // nothing changed: do not loop on rows that cannot be updated
+    }
+  }
+
   async get(id: string): Promise<ScanView | null> {
     if (!SCAN_ID_RE.test(id)) return null;
     const s = await this.db.scan.findUnique({ where: { id }, include: { report: true } });
     if (!s) return null;
+    const expired = !!s.report && s.report.scorecard === "";
     const iso = (d: Date | null) => (d ? d.toISOString() : null);
     return {
       id: s.id,
       url: s.url,
       status: s.status as ScanStatus,
-      error: s.error,
+      error: publicScanError(s.error), // never raw exception text (review 2026-11-20, SEC-9)
       createdAt: s.createdAt.toISOString(),
       startedAt: iso(s.startedAt),
       finishedAt: iso(s.finishedAt),
-      report: s.report
+      expired,
+      report: s.report && !expired
         ? {
             finalUrl: s.report.finalUrl,
             siteType: s.report.siteType,
@@ -126,14 +233,15 @@ export class ScanStore {
             overall: s.report.overall,
             scorecard: JSON.parse(s.report.scorecard) as Scorecard,
             fixList: JSON.parse(s.report.fixList) as FixList,
-            crawl: JSON.parse(s.report.crawl) as CrawlSummary,
+            crawl: clipCrawl(JSON.parse(s.report.crawl) as CrawlSummary), // rows stored before PRD-03 may hold raw error tails
           }
         : null,
     };
   }
 }
 
-export const HUBSPOT_STATUSES = ["off", "sent", "failed"] as const;
+/** off: HubSpot not enabled. no-consent: enabled, but the visitor did not tick the box, so nothing was sent (PRD-03). */
+export const HUBSPOT_STATUSES = ["off", "sent", "failed", "no-consent"] as const;
 export type HubSpotStatus = (typeof HUBSPOT_STATUSES)[number];
 
 export interface LeadView {
@@ -156,11 +264,38 @@ export interface ScanListItem {
   overall: number | null;
   categories: Record<string, number | null> | null;
   leadCount: number;
+  /** The report's blobs were emptied by retention; the score is still known. */
+  expired: boolean;
 }
+
+/** One writer at a time per database for the gate's count-then-insert (the app is one process, D-29). */
+const gateQueues = new WeakMap<Db, Promise<unknown>>();
 
 /** Leads left at the PDF gate (D-36). */
 export class LeadStore {
   constructor(private readonly db: Db, private readonly now: () => Date = () => new Date()) {}
+
+  /**
+   * The gate's write (PRD-03 requirement 4; NEXT item 4): count this scan's and everyone's leads since `since` and
+   * insert the new one in one transaction, one request at a time, so posts that arrive together can never store more
+   * than a limit allows. Returns the lead, or which limit refused it.
+   */
+  createWithinLimits(scanId: string, email: string, limits: { since: Date; perScan?: number; total?: number }): Promise<LeadView | "scan-limit" | "total-limit"> {
+    const turn = (gateQueues.get(this.db) ?? Promise.resolve()).then(
+      () =>
+        this.db.$transaction(async (tx) => {
+          if (limits.perScan !== undefined && (await tx.lead.count({ where: { scanId, createdAt: { gte: limits.since } } })) >= limits.perScan) return "scan-limit" as const;
+          if (limits.total !== undefined && (await tx.lead.count({ where: { createdAt: { gte: limits.since } } })) >= limits.total) return "total-limit" as const;
+          const row = await tx.lead.create({
+            data: { id: newScanId(), scanId, email, createdAt: this.now(), hubspotStatus: "off" },
+            include: { scan: { select: { url: true } } },
+          });
+          return toLead(row);
+        }),
+    );
+    gateQueues.set(this.db, turn.catch(() => undefined));
+    return turn;
+  }
 
   async create(scanId: string, email: string): Promise<LeadView> {
     const row = await this.db.lead.create({
@@ -197,7 +332,8 @@ export async function listScans(db: Db, limit = 200): Promise<ScanListItem[]> {
   });
   return rows.map((s) => {
     let categories: Record<string, number | null> | null = null;
-    if (s.report) {
+    const expired = !!s.report && s.report.scorecard === "";
+    if (s.report && !expired) {
       try {
         categories = (JSON.parse(s.report.scorecard) as Scorecard).categories;
       } catch {
@@ -213,6 +349,7 @@ export async function listScans(db: Db, limit = 200): Promise<ScanListItem[]> {
       overall: s.report?.overall ?? null,
       categories,
       leadCount: s._count.leads,
+      expired,
     };
   });
 }

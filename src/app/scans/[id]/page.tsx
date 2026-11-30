@@ -5,10 +5,13 @@ import { BrandFooter, BrandHeader } from "@/app/components/BrandBar";
 import { PdfGate } from "@/app/components/PdfGate";
 import { hostOf, plainError } from "@/app/components/present";
 import { Report } from "@/app/components/Report";
+import { ScanEnded } from "@/app/components/ScanEnded";
+import { ScanForm } from "@/app/components/ScanForm";
+import { scanScreenNow } from "@/app/components/scan-screen";
 import { ScanProgress } from "@/app/components/ScanProgress";
 import { formatScore } from "@/lib/report/grade";
-import { urlErrorText } from "@/lib/report/words";
-import { getScanService } from "@/server/scan-service";
+import { SCAN_SCREEN_TEXT, urlErrorText } from "@/lib/report/words";
+import { getLeadService, getScanService } from "@/server/scan-service";
 
 export const dynamic = "force-dynamic";
 const ROBOTS = { index: false, follow: false };
@@ -19,7 +22,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const scan = await (await getScanService()).store.get(id);
   if (!scan) return { title: "Report not found · Crawlspace", robots: ROBOTS };
   const host = hostOf(scan.url);
-  const state = scan.status === "done" ? `Report ready: ${host}` : scan.status === "failed" ? `Scan stopped: ${host}` : `Scanning ${host}…`;
+  const screen = scanScreenNow(scan).screen;
+  const state =
+    screen === "report" ? `Report ready: ${host}` : screen === "expired" ? `Report expired: ${host}` : screen === "progress" ? `Scanning ${host}…` : `Scan stopped: ${host}`;
   return { title: `${state} · Crawlspace by Lab Intelligence`, robots: ROBOTS };
 }
 
@@ -29,17 +34,25 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
   const pdfError = urlErrorText(typeof sp.pdf === "string" ? sp.pdf : null); // fixed sentences only (D-61)
   const scan = await (await getScanService()).store.get(id);
   if (!scan) notFound();
+  // Which screen: progress, stopped, report, or one of the two plain end states (expired report, scan that never finished; PRD-03)
+  const view = scanScreenNow(scan);
+  // The consent box is shown only when HubSpot lead capture is on (PRD-03 requirement 5)
+  const hubspot = scan.status === "done" && scan.report ? (await getLeadService()).hubspotEnabled : false;
   const failed = scan.status === "failed" ? plainError(scan.error ?? "the scan did not finish") : null;
   // robots.txt saying no is a finding about the site, not an error (Progress.dc.html note, D-62)
   const robots = !!scan.error && /robots\.txt/i.test(scan.error);
   const announce =
     scan.status === "done" && scan.report
       ? `Report ready. Agent-readiness score ${formatScore(scan.report.scorecard.overall)} out of 100.`
-      : scan.status === "failed"
-        ? "The scan stopped."
-        : scan.status === "running"
-          ? "Scanning."
-          : "Waiting for the scanner.";
+      : view.screen === "expired"
+        ? `${SCAN_SCREEN_TEXT.expired.title}.`
+        : view.screen === "stale"
+          ? `${SCAN_SCREEN_TEXT.stale.title}.`
+          : scan.status === "failed"
+            ? "The scan stopped."
+            : scan.status === "running"
+              ? "Scanning."
+              : "Waiting for the scanner.";
   return (
     <>
       <BrandHeader
@@ -54,7 +67,15 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
         {announce}
       </p>
       <main id="main" className="page" data-testid="scan-status" data-status={scan.status}>
-        {scan.status === "queued" || scan.status === "running" ? <ScanProgress id={scan.id} status={scan.status} host={hostOf(scan.url)} /> : null}
+        {view.screen === "progress" && (scan.status === "queued" || scan.status === "running") ? (
+          <ScanProgress id={scan.id} status={scan.status} host={hostOf(scan.url)} giveUpInMs={view.giveUpInMs} />
+        ) : null}
+        {view.screen === "expired" || view.screen === "stale" ? (
+          <>
+            <ScanEnded kind={view.screen} url={scan.url} />
+            <ScanForm initialUrl={scan.url} />
+          </>
+        ) : null}
         {failed ? (
           <section className="stack" aria-labelledby="failed-h">
             <p className="eyebrow">{scan.url}</p>
@@ -84,7 +105,7 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
         ) : null}
         {scan.status === "done" && scan.report ? (
           // The PDF panel sits just after "Fix these first" (review 2026-11-20 rank 9, Decision 4b, D-102).
-          <Report report={scan.report} scannedAt={scan.report.scorecard.fetchedAt} afterFixes={<PdfGate id={scan.id} initialError={pdfError} />} />
+          <Report report={scan.report} scannedAt={scan.report.scorecard.fetchedAt} afterFixes={<PdfGate id={scan.id} initialError={pdfError} hubspot={hubspot} />} />
         ) : null}
       </main>
       <BrandFooter />

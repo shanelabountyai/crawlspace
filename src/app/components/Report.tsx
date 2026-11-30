@@ -241,9 +241,8 @@ export function Report({ report, scannedAt, afterFixes }: { report: ReportView; 
         {crawl.skipped.length ? (
           <ul>
             {crawl.skipped.map((s) => (
-              <li key={s.url}>
-                Skipped <code>{s.url}</code>: {s.reason}
-              </li>
+              // the closing line of a long list has no address, only a count (PRD-03, D-130)
+              <li key={s.url || "more"}>{s.url ? <>Skipped <code>{s.url}</code>: {s.reason}</> : s.reason}</li>
             ))}
           </ul>
         ) : null}

@@ -3,12 +3,17 @@
 import { useState, type FormEvent } from "react";
 import { plainError } from "./present";
 import { withBasePath } from "@/lib/base-path";
+import { PDF_CONSENT_LABEL } from "@/lib/report/words";
 
 /**
  * The email gate in front of the PDF download (D-35, D-38; LeadStates.dc.html). The on-screen report stays free.
  * Without JS the form posts natively and the browser downloads the PDF; errors come back as `?pdf=<message>`.
+ *
+ * `hubspot` (PRD-03 requirement 5, D-132): when HubSpot lead capture is on, an unticked checkbox asks whether the email
+ * may also go there. No tick, same PDF, and the email stays in Crawlspace only. With HubSpot off (the default) the box
+ * is not shown, because nothing would be sent whatever it said.
  */
-export function PdfGate({ id, initialError }: { id: string; initialError?: string | null }) {
+export function PdfGate({ id, initialError, hubspot = false }: { id: string; initialError?: string | null; hubspot?: boolean }) {
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -16,12 +21,14 @@ export function PdfGate({ id, initialError }: { id: string; initialError?: strin
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return; // aria-disabled keeps focus on the button (D-63)
-    const email = String(new FormData(e.currentTarget).get("email") ?? "");
+    const data = new FormData(e.currentTarget);
+    const email = String(data.get("email") ?? "");
+    const consent = data.get("consent") === "yes";
     setBusy(true);
     setError(null);
     setDone(false);
     try {
-      const res = await fetch(withBasePath(`/api/scans/${id}/pdf`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
+      const res = await fetch(withBasePath(`/api/scans/${id}/pdf`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, consent }) });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         setError(data.error ?? `something went wrong (HTTP ${res.status})`);
@@ -76,6 +83,12 @@ export function PdfGate({ id, initialError }: { id: string; initialError?: strin
             {busy ? "Preparing…" : "Download PDF"}
           </button>
         </div>
+        {hubspot ? (
+          <label className="pdf-consent" htmlFor="pdf-consent">
+            <input id="pdf-consent" name="consent" type="checkbox" value="yes" defaultChecked={false} data-testid="pdf-consent" />
+            <span>{PDF_CONSENT_LABEL}</span>
+          </label>
+        ) : null}
         {msg ? (
           <p className="pdf-msg bad form-error" role="alert" id="pdf-error" data-testid="pdf-error">
             <span aria-hidden="true">✕</span>
