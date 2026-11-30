@@ -2,10 +2,20 @@ import { z } from "zod";
 import { inputUrls, normaliseUrl } from "./input";
 import { DROP_REASONS, ModelFixSchema, type DroppedItem, type DropReason, type FixInput, type FixItem } from "./types";
 
-/** Anything shaped like a rubric check ID (rules/weights.json uses A1..F2; [A-F] + 1–2 digits). */
-const CHECK_ID_IN_TEXT = /\b[A-F][0-9]{1,2}\b/g;
-/** URLs in prose. Trailing punctuation is trimmed before comparing. */
+/**
+ * Anything shaped like a rubric check ID (rules/weights.json uses A1..F2; [A-F] + 1–2 digits), in either case. What is
+ * found is then compared exactly as written, so "e1" is not accepted for E1 (PRD-04 requirement 9; review, CQ-10).
+ */
+const CHECK_ID_IN_TEXT = /\b[A-Fa-f][0-9]{1,2}\b/g;
+/** Absolute URLs in prose. Trailing punctuation is trimmed before comparing. */
 const URL_IN_TEXT = /https?:\/\/[^\s"'<>`]+/gi;
+/**
+ * URLs written without a scheme (PRD-04 requirement 9): "//host.tld…" and "host.tld/path". A cited URL must be an
+ * absolute http(s) URL, so these are never acceptable, whatever they point at. A bare file name ("robots.txt"), a
+ * path ("/sitemap.xml"), a host with no path ("schema.org") and an email address are not matched.
+ */
+const PROTOCOL_RELATIVE_IN_TEXT = /(?<![:\w/])\/\/(?:[a-z0-9-]+\.)+[a-z]{2,24}[^\s"'<>`]*/gi;
+const SCHEMELESS_IN_TEXT = /(?<![\w@.:/-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?::\d{1,5})?\/[^\s"'<>`]*/gi;
 
 export class UnparseableOutput extends Error {
   constructor(message: string) {
@@ -40,12 +50,19 @@ function urlsInText(text: string): string[] {
   return (text.match(URL_IN_TEXT) ?? []).map((u) => u.replace(/[.,;:!?)\]}]+$/, ""));
 }
 
+/** Scheme-less URLs in prose, looked for after the absolute ones have been taken out. */
+function schemelessUrlsInText(text: string): string[] {
+  const rest = text.replace(URL_IN_TEXT, " ");
+  return [...(rest.match(PROTOCOL_RELATIVE_IN_TEXT) ?? []), ...(rest.replace(PROTOCOL_RELATIVE_IN_TEXT, " ").match(SCHEMELESS_IN_TEXT) ?? [])];
+}
+
 /**
  * CS-04: keep only fixes that stay inside the input. An item is dropped (and counted) when
  * - it does not match the schema (malformed),
  * - its checkId is not one of the input's failed/partial checks (unknown-check),
- * - it cites a URL, in evidenceUrls or anywhere in its text, that is not an input evidence URL (unknown-url),
- * - its text names a check ID that is not in the input (unknown-check-in-text),
+ * - it cites a URL, in evidenceUrls or anywhere in its text, that is not an input evidence URL, or that is written
+ *   without http:// or https:// ("//host/x", "host.tld/x") (unknown-url),
+ * - its text names a check ID that is not in the input, compared exactly as written (unknown-check-in-text),
  * - an earlier kept item already covers the same check (duplicate).
  */
 export function validateFixes(raw: readonly unknown[], inputs: readonly FixInput[]): ValidationResult {
@@ -72,6 +89,8 @@ export function validateFixes(raw: readonly unknown[], inputs: readonly FixInput
       const n = normaliseUrl(u);
       if (!n || !urls.has(n)) return drop("unknown-url", `fix #${idx + 1} (${checkId}) cites ${u}, which is not in the scan evidence`);
     }
+    const bare = schemelessUrlsInText(text)[0];
+    if (bare) return drop("unknown-url", `fix #${idx + 1} (${checkId}) cites ${bare.slice(0, 200)}, which is not an absolute http(s) URL from the scan evidence`);
     const strayId = (text.match(CHECK_ID_IN_TEXT) ?? []).find((id) => !ids.has(id));
     if (strayId) return drop("unknown-check-in-text", `fix #${idx + 1} (${checkId}) mentions check ${strayId}, which is not a failed or partial check in this scan`);
     if (kept.some((k) => k.checkId === checkId)) return drop("duplicate", `fix #${idx + 1} repeats check ${checkId}`);

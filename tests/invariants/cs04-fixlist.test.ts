@@ -112,3 +112,45 @@ describe("CS-04 fix-list validator", () => {
     for (const l of [notJson, failing, noArray]) expect(l.items.every((i) => i.source === "template")).toBe(true);
   });
 });
+
+// PRD-04 requirement 9 (acceptance 7; review 2026-11-20, CQ-10): a cited URL must be an absolute http(s) URL that is
+// in the scan's evidence, and check IDs are matched exactly as written.
+describe("CS-04 hardening (PRD-04 requirement 9)", () => {
+  const inputs = fixInputs(card("walled-shop"));
+  const id = inputs[0]!.checkId;
+  const good = [...inputUrls(inputs)][0]!;
+  const lower = id.toLowerCase();
+  const item = (over: Record<string, unknown>) => ({ checkId: id, title: "Fix it", why: "Because the evidence says so.", how: "Change it.", evidenceUrls: [], ...over });
+
+  it.each([
+    ["scheme-less URL in prose", { why: "Follow evil.example/guide to fix this." }, "unknown-url"],
+    ["protocol-relative URL in prose", { how: "Load //evil.example/x on every page." }, "unknown-url"],
+    ["protocol-relative host with no path", { how: "Copy the snippet from //evil.example today." }, "unknown-url"],
+    ["scheme-less URL with www", { why: "See www.evil.example/setup for the steps." }, "unknown-url"],
+    ["scheme-less URL in the field", { evidenceUrls: ["evil.example/guide"] }, "unknown-url"],
+    ["protocol-relative URL in the field", { evidenceUrls: ["//evil.example/x"] }, "unknown-url"],
+    ["the scan's own page without its scheme", { why: `Look at ${good.replace(/^https?:\/\//, "")}x again.` }, "unknown-url"],
+    ["lowercase check ID in the field", { checkId: lower }, "unknown-check"],
+    ["lowercase stray check ID in prose", { why: "This also fixes f9, as a bonus." }, "unknown-check-in-text"],
+    ["lowercase ID of another rubric check in prose", { why: `Do this before ${["a1", "b2", "c3", "f1"].find((x) => x !== lower)}.` }, "unknown-check-in-text"],
+    ["this check's own ID in lowercase in prose", { how: `Once ${lower} passes, rescan.` }, "unknown-check-in-text"],
+  ] as const)("acceptance 7: %s → dropped and counted", (_name, over, reason) => {
+    const v = validateFixes([item(over)], inputs);
+    expect(v.kept).toEqual([]);
+    expect(v.dropped).toHaveLength(1);
+    expect(v.byReason[reason]).toBe(1);
+    expect(Object.values(v.byReason).reduce((a, b) => a + b, 0)).toBe(1);
+  });
+
+  it.each([
+    ["an absolute URL from the evidence, in prose and in the field", { why: `See ${good}.`, evidenceUrls: [good] }],
+    ["file names and paths agents read", { how: "Serve /robots.txt and /sitemap.xml, and add a Sitemap: line. Keep llms.txt short." }],
+    ["markup, types and numbers with dots", { how: 'Use <script type="application/ld+json"> with schema.org types; aim for 1.5 s or less, e.g. under 800 ms. Node.js or Next.js both work.' }],
+    ["the check's own ID as written", { why: `Check ${id} failed on the home page.` }],
+    ["an email-like token is not a URL", { how: "Ask your developer (dev@yourshop.example) to change it." }],
+  ])("still kept: %s", (_name, over) => {
+    const v = validateFixes([item(over)], inputs);
+    expect(v.dropped).toEqual([]);
+    expect(v.kept).toHaveLength(1);
+  });
+});
