@@ -2,12 +2,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { defaultPolicy } from "@/lib/crawl";
-import { fixtureExpected } from "@/lib/fixtures";
+import { CrawlRefused, defaultPolicy } from "@/lib/crawl";
+import { fixtureAgents, fixtureExpected, fixtureSnapshot } from "@/lib/fixtures";
 import { RecordedModel } from "@/lib/fixlist";
 import { AnthropicModel } from "@/server/anthropic-model";
 import { INJECT_KEY } from "@/server/crawl-options";
 import { openDb, type Db } from "@/server/db";
+import { SAME_URL_REUSE_MS } from "@/server/limits";
+import { scanSnapshot } from "@/lib/scan";
 import { resolveDeps, ScanService } from "@/server/scan-service";
 import { ScanStore } from "@/server/store";
 import { fixtureRoutes, SiteServer, testGuard, testResolver } from "../helpers/site-server";
@@ -158,5 +160,112 @@ describe("production wiring", () => {
     delete process.env.CRAWLSPACE_TEST_GUARD;
     (globalThis as Record<symbol, unknown>)[INJECT_KEY] = { crawl: { guard: testGuard }, model: null };
     expect(resolveDeps().crawl?.guard).toBe(testGuard);
+  });
+});
+
+// PRD-03 requirement 3 (acceptance 4): a submit for an address scanned moments ago gets that scan, not a new crawl.
+describe("same-URL reuse (PRD-03 requirement 3)", () => {
+  const dbsHere: Db[] = [];
+  afterAll(async () => {
+    for (const db of dbsHere) await db.$disconnect();
+  });
+  function reuseService(over: Partial<ConstructorParameters<typeof ScanService>[1]> = {}) {
+    const db = openDb(join(dir, `reuse${n++}.db`));
+    dbsHere.push(db);
+    const crawled: string[] = [];
+    let now = 5_000_000;
+    const card = scanSnapshot(fixtureSnapshot("good-shop"), { agents: fixtureAgents() });
+    const svc = new ScanService(new ScanStore(db), {
+      crawl: { guard: testGuard },
+      model: null,
+      limits: { reuseWindowMs: SAME_URL_REUSE_MS, perClientPerHour: 5 },
+      now: () => now,
+      scan: async (url) => {
+        crawled.push(url);
+        return { card, snapshot: fixtureSnapshot("good-shop"), report: { requests: [], renderEvents: [], skipped: [], notes: [], rendered: true } };
+      },
+      ...over,
+    });
+    return { svc, crawled, tick: (ms: number) => (now += ms) };
+  }
+
+  it("the window is Shane's 10 minutes (D-127) and production is wired to it", () => {
+    expect(SAME_URL_REUSE_MS).toBe(600_000);
+    expect(resolveDeps().limits?.reuseWindowMs).toBe(600_000);
+  });
+
+  it("acceptance 4: two submits of the same URL in the window → same id, one crawl, one counted scan", async () => {
+    const { svc, crawled, tick } = reuseService({ limits: { reuseWindowMs: SAME_URL_REUSE_MS, perClientPerHour: 1 } });
+    const first = await svc.submit("https://shop.test/");
+    await svc.idle();
+    tick(9 * 60_000);
+    const second = await svc.submit("shop.test"); // normalises to the same address
+    expect(first.ok && second.ok && second.id === first.id).toBe(true);
+    expect(second).toMatchObject({ reused: true });
+    await svc.idle();
+    expect(crawled).toEqual(["https://shop.test/"]);
+    // Reuse is free: the client's one scan this hour is used up, yet the same address is still answered
+    expect(await svc.submit("https://other.test/")).toMatchObject({ ok: false, status: 429 });
+  });
+
+  it("20 submits of one URL that arrive together → one id, one row, one crawl", async () => {
+    const { svc, crawled } = reuseService();
+    const results = await Promise.all(Array.from({ length: 20 }, () => svc.submit("https://shop.test/a?b=1")));
+    await svc.idle();
+    const ids = new Set(results.map((r) => (r.ok ? r.id : "refused")));
+    expect(ids.size).toBe(1);
+    expect(ids.has("refused")).toBe(false);
+    expect(crawled).toHaveLength(1);
+  });
+
+  it("after the window the address is crawled again; a different path is a different address", async () => {
+    const { svc, crawled, tick } = reuseService();
+    const a = await svc.submit("https://shop.test/");
+    const b = await svc.submit("https://shop.test/product/1");
+    tick(SAME_URL_REUSE_MS);
+    const c = await svc.submit("https://shop.test/");
+    await svc.idle();
+    expect(a.ok && b.ok && c.ok && new Set([a.id, b.id, c.id]).size).toBe(3);
+    expect(crawled).toHaveLength(3);
+  });
+
+  it("a scan that failed is not handed out again: the next submit crawls afresh", async () => {
+    let fail = true;
+    const crawled: string[] = [];
+    const { svc } = reuseService({
+      scan: async (url) => {
+        crawled.push(url);
+        if (fail) throw new CrawlRefused("the home page https://shop.test/ answered HTTP 500; not scanning");
+        return { card: scanSnapshot(fixtureSnapshot("good-shop"), { agents: fixtureAgents() }), snapshot: fixtureSnapshot("good-shop"), report: { requests: [], renderEvents: [], skipped: [], notes: [], rendered: true } };
+      },
+    });
+    const first = await svc.submit("https://shop.test/");
+    await svc.idle();
+    fail = false;
+    const second = await svc.submit("https://shop.test/");
+    await svc.idle();
+    expect(first.ok && second.ok && first.id !== second.id).toBe(true);
+    expect(crawled).toHaveLength(2);
+    if (second.ok) expect((await svc.store.get(second.id))!.status).toBe("done");
+  });
+
+  it("the operator's rerun is always a new scan (D-40), and a failed insert is not remembered", async () => {
+    const { svc, crawled } = reuseService();
+    const first = await svc.submit("https://shop.test/");
+    const rerun = await svc.submit("https://shop.test/", { operator: true });
+    expect(first.ok && rerun.ok && first.id !== rerun.id).toBe(true);
+    await svc.idle();
+    expect(crawled).toHaveLength(2);
+
+    const broken = reuseService();
+    const realCreate = broken.svc.store.create.bind(broken.svc.store);
+    broken.svc.store.create = async () => {
+      throw new Error("disk full");
+    };
+    const both = await Promise.allSettled([broken.svc.submit("https://x.test/"), broken.svc.submit("https://x.test/")]);
+    expect(both.every((r) => r.status === "rejected")).toBe(true);
+    broken.svc.store.create = realCreate;
+    expect((await broken.svc.submit("https://x.test/")).ok).toBe(true);
+    await broken.svc.idle();
   });
 });

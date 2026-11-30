@@ -12,12 +12,12 @@ import { LeadStore, ScanStore, summariseCrawl } from "./store";
 export { QUEUE_LIMIT } from "./limits";
 export const MAX_URL_LENGTH = 2048;
 
-export type SubmitResult = { ok: true; id: string; url: string } | { ok: false; status: 400 | 429; error: string };
+export type SubmitResult = { ok: true; id: string; url: string; reused?: true } | { ok: false; status: 400 | 429; error: string };
 
 export interface SubmitOptions {
   /** The bucket this submit is counted in: `clientKey(req)` (D-78). Absent → the shared bucket. */
   client?: string;
-  /** The signed-in operator's rerun (D-40): not counted against the hourly limits. The queue limit still applies. */
+  /** The signed-in operator's rerun (D-40): always a new scan, not counted against the hourly limits. The queue limit still applies. */
   operator?: boolean;
 }
 
@@ -25,15 +25,20 @@ export interface ScanServiceDeps {
   crawl?: Pick<CrawlOptions, "guard" | "render" | "renderer">;
   model?: FixListModel | null;
   queueLimit?: number;
-  /** Hourly limits (PRD-03). Absent → none: production always passes them (`resolveDeps`). */
+  /** Hourly limits and same-URL reuse (PRD-03). Absent → none: production always passes them (`resolveDeps`). */
   limits?: ScanLimits;
   /** Milliseconds, for the limit windows (tests). */
   now?: () => number;
+  /** The scanner (tests inject one that needs no site, or never finishes). */
+  scan?: typeof scanUrl;
 }
 
 /** The bucket of a request whose address is unknown; the same word operator sign-in uses (D-78). */
 const SHARED = "shared";
 const ALL = "all";
+
+/** A scan recently started for an address. `id` is a promise so submits that arrive while the row is being written wait for the same one. */
+type Recent = { at: number; id: Promise<string>; scanId?: string };
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -46,12 +51,17 @@ function message(e: unknown): string {
  * Limits (PRD-03, D-127, D-128): after the guard has passed, one synchronous step checks every limit and takes every
  * place it needs (per-client hour, total hour, queue), so submits that arrive together cannot all slip under a limit
  * (the D-92 pattern). Only accepted new scans are counted; a refused submit costs nothing.
+ *
+ * Same-URL reuse (requirement 3, D-129): a submit for an address that was accepted inside the window gets that scan's
+ * id (queued, running or finished) and costs nothing. A scan that failed is forgotten, so a retry crawls again.
+ * Kept in memory like the limits: a restart forgets it.
  */
 export class ScanService {
   private chain: Promise<void> = Promise.resolve();
   private pending = 0;
   private readonly perClient = new WindowCounter(HOUR_MS);
   private readonly total = new WindowCounter(HOUR_MS);
+  private readonly recent = new Map<string, Recent>();
 
   constructor(readonly store: ScanStore, private readonly deps: ScanServiceDeps = {}) {}
 
@@ -70,8 +80,19 @@ export class ScanService {
       if (e instanceof SsrfError) return { ok: false, status: 400, error: `refused: ${e.message}` };
       throw e;
     }
-    // From here to the reservations nothing is awaited.
     const limits = opts.operator ? {} : (this.deps.limits ?? {});
+    const reuseMs = limits.reuseWindowMs ?? 0;
+    for (;;) {
+      const hit = reuseMs > 0 ? this.recent.get(url) : undefined;
+      if (!hit || this.now() - hit.at >= reuseMs) break;
+      try {
+        const id = await hit.id;
+        if (this.recent.get(url) === hit) return { ok: true, id, url, reused: true };
+      } catch {
+        // the row it pointed at could not be written; look again
+      }
+    }
+    // From here to the reservations nothing is awaited.
     const now = this.now();
     const client = opts.client ?? SHARED;
     if (limits.perClientPerHour !== undefined && this.perClient.count(client, now) >= limits.perClientPerHour) return { ok: false, status: 429, error: SCAN_LIMIT_TEXT.hourly };
@@ -80,14 +101,22 @@ export class ScanService {
     // Take the slot before the first await, so submits that arrive together cannot all pass the check (review 2026-11-20, CQ-1)
     this.pending++;
     const giveBack = [limits.perClientPerHour !== undefined ? this.perClient.take(client, now) : null, limits.totalPerHour !== undefined ? this.total.take(ALL, now) : null];
+    const creating = this.store.create(url);
+    const entry: Recent = { at: now, id: creating };
+    if (reuseMs > 0) {
+      for (const [k, v] of this.recent) if (now - v.at >= reuseMs) this.recent.delete(k);
+      this.recent.set(url, entry);
+    }
     let id: string;
     try {
-      id = await this.store.create(url);
+      id = await creating;
     } catch (e) {
       this.pending--;
       for (const give of giveBack) give?.();
+      if (this.recent.get(url) === entry) this.recent.delete(url);
       throw e;
     }
+    entry.scanId = id;
     this.chain = this.chain.then(() => this.run(id, url)).finally(() => {
       this.pending--;
     });
@@ -99,14 +128,20 @@ export class ScanService {
     return this.chain;
   }
 
+  /** A failed scan is not handed out again for the same address: the next submit crawls afresh (D-129). */
+  private forget(id: string, url: string): void {
+    if (this.recent.get(url)?.scanId === id) this.recent.delete(url);
+  }
+
   private async run(id: string, url: string): Promise<void> {
     try {
       await this.store.markRunning(id);
-      const { card, report } = await scanUrl(url, { ...(this.deps.crawl ?? {}) });
+      const { card, report } = await (this.deps.scan ?? scanUrl)(url, { ...(this.deps.crawl ?? {}) });
       const fixList = await generateFixList(card, { model: this.deps.model ?? null });
       await this.store.markDone(id, card, fixList, summariseCrawl(report));
     } catch (e) {
       const why = e instanceof CrawlRefused || e instanceof SsrfError ? `refused: ${message(e)}` : `scan failed: ${message(e)}`;
+      this.forget(id, url);
       await this.store.markFailed(id, why).catch(() => undefined);
     }
   }
