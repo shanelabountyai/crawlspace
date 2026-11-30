@@ -271,7 +271,7 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
     `${crawl.pageRequests} page requests and ${crawl.assetRequests} script requests, all GET, at most one per second, as CrawlspaceBot; ${crawl.blockedBrowserRequests} other browser requests blocked. Not-applicable checks do not count toward the score.`,
     { size: 9 },
   );
-  for (const s of crawl.skipped) w.text(`skipped ${s.url}: ${s.reason}`, { size: 8.5, color: MUTED, indent: 10, gap: 0 });
+  for (const s of crawl.skipped) w.text(s.url ? `skipped ${s.url}: ${s.reason}` : s.reason, { size: 8.5, color: MUTED, indent: 10, gap: 0 });
   for (const n of crawl.notes) w.text(n, { size: 8.5, color: MUTED, indent: 10, gap: 0 });
   w.y -= 8;
   w.text(

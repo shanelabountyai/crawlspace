@@ -1,5 +1,8 @@
 // Fixes from the independent review of PRD-03 (D-136): each test failed before its fix.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it } from "vitest";
+import { Report } from "@/app/components/Report";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -174,5 +177,52 @@ describe("S2: a scan stopped at its deadline does not go on to ask the model", (
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(calls).toBe(0);
     expect((await svc.store.get(r.id))!.status).toBe("failed");
+  });
+});
+
+// Second pass of the same reviewer over the fixes above (D-136).
+describe("review, second pass", () => {
+  it("F1: a prefixed 'could not resolve' loses its raw tail too", () => {
+    const raw = "Cannot read properties of undefined at /opt/render/project/src/a.js";
+    expect(publicReason(`could not fetch the home page: refused: could not resolve x.test: ${raw}`)).toBe("could not fetch the home page: refused: could not resolve x.test");
+    expect(publicReason(`refused: could not resolve x.test: ${raw}`)).toBe("refused: could not resolve x.test");
+    expect(publicScanError(`refused: could not fetch the home page: refused: could not resolve x.test: ${raw}`)).toBe("refused: could not fetch the home page: refused: could not resolve x.test");
+    const crawl = clipCrawl({ pageRequests: 1, assetRequests: 0, blockedBrowserRequests: 0, skipped: [{ url: "https://x.test/", reason: `refused: could not resolve x.test: ${raw}` }], notes: [] });
+    expect(crawl.skipped[0]!.reason).toBe("refused: could not resolve x.test");
+  });
+
+  it("F2: an error message that merely contains a guard phrase is not passed through", () => {
+    expect(publicCause("Cannot read properties of /opt/render/project/src/a.js because navigation is not allowed")).toBe("an unexpected error");
+    expect(publicCause("TypeError: x is not a valid URL at /app/secret.js:3")).toBe("an unexpected error");
+    for (const s of ["x.test resolves to 10.0.0.5, a private, loopback, link-local or reserved address", "refused at connect: x.test resolves to 10.0.0.5", "x.test has no addresses", "not a valid URL", "page budget used up (home page)"])
+      expect(publicCause(s)).toBe(s);
+  });
+
+  it("F3: a 2 MB hostile text is handled in well under a second", () => {
+    const hostile = " could not be read (".repeat(100_000);
+    const t0 = performance.now();
+    publicReason(hostile);
+    publicReason(`${hostile}); treating as disallow-all and not scanning`);
+    clipCrawl({ pageRequests: 1, assetRequests: 0, blockedBrowserRequests: 0, skipped: [{ url: "u", reason: hostile }], notes: [hostile, " failed: ".repeat(200_000)] });
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
+  it("F5: the closing skipped line has no empty address in front of it on the page", () => {
+    const html = renderToStaticMarkup(
+      createElement(Report, {
+        scannedAt: null,
+        report: {
+          finalUrl: "https://shop.test/",
+          siteType: "ecommerce",
+          rubricVersion: 1,
+          overall: 100,
+          scorecard: card(),
+          fixList: { source: "template", items: [], dropped: { total: 0, byReason: {} as never, items: [] } },
+          crawl: clipCrawl({ pageRequests: 1, assetRequests: 0, blockedBrowserRequests: 0, skipped: Array.from({ length: 60 }, (_, i) => ({ url: `https://shop.test/p${i}`, reason: "robots.txt disallows CrawlspaceBot" })), notes: [] }),
+        },
+      }),
+    );
+    expect(html).toContain("10 more were skipped and not kept");
+    expect(html).not.toContain("<code></code>");
   });
 });

@@ -118,37 +118,62 @@ export const PUBLIC_CAUSES = {
   other: "an unexpected error",
 } as const;
 
-/** Sentences the SSRF guard and the crawler write themselves; they are shown as written (D-62, D-123). */
-const AUTHORED_CAUSE = /private, loopback, link-local or reserved|is not allowed|are not allowed|not a valid URL|has no addresses|redirect loop between robots\.txt files|page budget used up/;
+/** Sentences the SSRF guard and the crawler write themselves, whole; they are shown as written (D-62, D-123). */
+const AUTHORED_CAUSES = [
+  /^\S+ is a private, loopback, link-local or reserved address$/,
+  /^\S+ resolves to \S+, a private, loopback, link-local or reserved address$/,
+  /^refused at connect: \S+ resolves to \S+$/,
+  /^scheme \S+ is not allowed \(http\/https only\)$/,
+  /^URLs with credentials are not allowed$/,
+  /^not a valid URL$/,
+  /^\S+ has no addresses$/,
+  /^redirect loop between robots\.txt files$/,
+  /^page budget used up \([a-z /.-]{1,40}\)$/,
+];
 
 /**
  * The crawler's reasons and notes sometimes end in the message of whatever error was thrown (a network error, but
  * equally a bug's "Cannot read properties of undefined" or a path from the browser launcher). In public that tail is
- * replaced by one of a closed set of causes; the guard's own sentences pass through. Applying it twice changes nothing.
+ * replaced by one of a closed set of causes; the guard's own sentences pass through only when the tail is exactly
+ * one of them. Applying it twice changes nothing.
  */
 export function publicCause(raw: string): string {
-  if ((Object.values(PUBLIC_CAUSES) as string[]).includes(raw) || AUTHORED_CAUSE.test(raw)) return raw;
-  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo|could not resolve/i.test(raw)) return PUBLIC_CAUSES.notFound;
-  if (/too many redirects/i.test(raw)) return PUBLIC_CAUSES.redirects;
-  if (/timeout|timed out|ETIMEDOUT|aborted/i.test(raw)) return PUBLIC_CAUSES.timeout;
-  if (/ECONNREFUSED/.test(raw)) return PUBLIC_CAUSES.refused;
-  if (/ECONNRESET|EPIPE|socket hang up|other side closed|premature close/i.test(raw)) return PUBLIC_CAUSES.closed;
-  if (/certificate|CERT_|\bSSL\b|\bTLS\b/i.test(raw)) return PUBLIC_CAUSES.tls;
+  if ((Object.values(PUBLIC_CAUSES) as string[]).includes(raw)) return raw;
+  if (raw.length <= 300 && AUTHORED_CAUSES.some((re) => re.test(raw))) return raw;
+  const head = raw.slice(0, 2000);
+  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo|could not resolve/i.test(head)) return PUBLIC_CAUSES.notFound;
+  if (/too many redirects/i.test(head)) return PUBLIC_CAUSES.redirects;
+  if (/timeout|timed out|ETIMEDOUT|aborted/i.test(head)) return PUBLIC_CAUSES.timeout;
+  if (/ECONNREFUSED/.test(head)) return PUBLIC_CAUSES.refused;
+  if (/ECONNRESET|EPIPE|socket hang up|other side closed|premature close/i.test(head)) return PUBLIC_CAUSES.closed;
+  if (/certificate|CERT_|\bSSL\b|\bTLS\b/i.test(head)) return PUBLIC_CAUSES.tls;
   return PUBLIC_CAUSES.other;
 }
 
+const UNREADABLE_OPEN = " could not be read (";
+const UNREADABLE_CLOSE = "); treating as disallow-all and not scanning";
+
 /**
  * One stated reason or crawl note, safe to show: the lead-in is kept, an embedded raw cause is replaced
- * (`publicCause`). The three shapes are the crawler's own: "… failed: <cause>", "… failed, using raw HTML: <cause>",
- * "… could not be read (<cause>); …", and the guard's "could not resolve <host>: <cause>".
+ * (`publicCause`). The shapes are the crawler's own: "… could not be read (<cause>); …", "… could not resolve
+ * <host>: <cause>" (anywhere in the text), "… failed: <cause>" and "… failed, using raw HTML: <cause>". Plain string
+ * searches, so a long hostile text costs time in proportion to its length and no more.
  */
 export function publicReason(text: string): string {
-  const read = /^([\s\S]*? could not be read \()([\s\S]*)(\); treating as disallow-all and not scanning)$/.exec(text);
-  if (read) return `${read[1]}${publicCause(read[2]!)}${read[3]}`;
-  const resolve = /^(could not resolve [^:\s]+): [\s\S]*$/.exec(text);
-  if (resolve) return resolve[1]!;
-  const failed = /^([\s\S]*? failed(?:, using raw HTML)?: )([\s\S]+)$/.exec(text);
-  if (failed) return `${failed[1]}${publicCause(failed[2]!)}`;
+  const open = text.indexOf(UNREADABLE_OPEN);
+  if (open >= 0 && text.endsWith(UNREADABLE_CLOSE)) {
+    const from = open + UNREADABLE_OPEN.length;
+    return `${text.slice(0, from)}${publicCause(text.slice(from, text.length - UNREADABLE_CLOSE.length))}${UNREADABLE_CLOSE}`;
+  }
+  const at = text.indexOf("could not resolve ");
+  if (at >= 0) {
+    const host = /^could not resolve [^:\s]{1,255}/.exec(text.slice(at, at + 300));
+    if (host) return text.slice(0, at) + host[0];
+  }
+  for (const mark of [" failed, using raw HTML: ", " failed: "]) {
+    const i = text.indexOf(mark);
+    if (i >= 0) return `${text.slice(0, i + mark.length)}${publicCause(text.slice(i + mark.length))}`;
+  }
   return text;
 }
 

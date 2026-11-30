@@ -24,12 +24,13 @@ Render or other hosting setting, environment variable or secret was touched; Hub
   the crawler (`src/lib/crawl`).
 - **Existing tests changed:** two calls in `tests/server/lead-service.test.ts` now pass `{ consent: true }` (the sent
   and failed HubSpot paths need the tick now). Nothing deleted, skipped or weakened.
-- **Independent review (D-136):** 4 must-fix, 5 should-fix, 7 nits. All 4 must-fix fixed with tests. Recorded, not
+- **Independent review (D-136, second pass D-137):** 4 must-fix, 5 should-fix, 7 nits; the second pass found one
+  more shape of the fourth must-fix. All fixed with tests. Recorded, not
   changed: reuse is per address, not per site; a crawl stopped at its deadline runs out on its own timeouts; the
   disk is not hard-bounded (retention is by age); the rest is in D-136.
 - **Gate before (main, 13e02b0):** `npm ci` 0 (Prisma schema engine stubbed, D-99), lint 0, typecheck 0, `npm test`
   612/612 (33 files), build 0, `npm run e2e` 23/23, base-path build 0, `npm run e2e:base-path` 4/4.
-- **Gate after (branch):** `npm ci` 0 (lockfile unchanged), lint 0, typecheck 0, `npm test` 709/709 (38 files),
+- **Gate after (branch):** `npm ci` 0 (lockfile unchanged), lint 0, typecheck 0, `npm test` 713/713 (38 files),
   build 0, `npm run e2e` 23/23, base-path build 0, `npm run e2e:base-path` 4/4. CI results are in the PR body.
 - **Not verified:** anything on Render or the live site; `scripts/check-migrations.sh` and the Docker image locally
   (CI decides); the client address behind Render's proxy; the consent box in a browser or with axe (the test harness

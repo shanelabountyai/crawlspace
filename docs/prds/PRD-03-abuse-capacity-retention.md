@@ -1,7 +1,7 @@
 # PRD-03 — Abuse limits, capacity and retention
 
 Status: **Built** (2026-11-30, branch `prd-03/abuse-capacity-retention`; Shane's answers to the open questions are
-D-127, the build decisions D-128 to D-136). Left out: nothing from requirements 1 to 10. Not done by this PRD, by
+D-127, the build decisions D-128 to D-137). Left out: nothing from requirements 1 to 10. Not done by this PRD, by
 decision or scope: a hard cap on the database file (retention is by age, D-130, D-136 S3); cancelling a crawl at the
 deadline (it is failed and its result dropped, D-133); reuse keyed by site instead of by address (D-129); final wording
 (PRD-04). `CRAWLSPACE_TRUSTED_PROXY_HOPS` on Render is still Shane's step. Proposed 2026-11-20. Source: `docs/REVIEW-2026-11-20.md` ranks 17, 18, 19 and the SEC-9 part of 22;
