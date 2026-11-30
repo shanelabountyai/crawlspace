@@ -206,7 +206,8 @@ export class ScanStore {
   }
 }
 
-export const HUBSPOT_STATUSES = ["off", "sent", "failed"] as const;
+/** off: HubSpot not enabled. no-consent: enabled, but the visitor did not tick the box, so nothing was sent (PRD-03). */
+export const HUBSPOT_STATUSES = ["off", "sent", "failed", "no-consent"] as const;
 export type HubSpotStatus = (typeof HUBSPOT_STATUSES)[number];
 
 export interface LeadView {

@@ -29,6 +29,7 @@ const SCAN_STATUS = {
 } as const;
 const HUBSPOT = {
   off: { word: "Off", glyph: "–", tone: "na" },
+  "no-consent": { word: "Not sent: no consent", glyph: "–", tone: "na" },
   sent: { word: "Sent", glyph: "✓", tone: "pass" },
   failed: { word: "Failed", glyph: "✕", tone: "fail" },
 } as const;

@@ -59,6 +59,12 @@ export const PDF_GATE_TEXT = {
   expired: "this report has expired; scan the site again",
 } as const;
 
+/**
+ * The consent checkbox on the PDF gate, shown only when HubSpot lead capture is on (PRD-03 requirement 5, D-132).
+ * Proposed wording; Shane edits (PRD-04).
+ */
+export const PDF_CONSENT_LABEL = "Also add my email to Lab Intelligence's contact list in HubSpot. Optional: the PDF downloads either way.";
+
 export function pdfErrorCode(status: number, message?: string): UrlErrorCode {
   return status === 400 ? "pdf-email" : status === 429 ? (message === PDF_GATE_TEXT.limit ? "pdf-limit" : "pdf-busy") : status === 409 ? "pdf-not-ready" : status === 410 ? "pdf-expired" : "failed";
 }

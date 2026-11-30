@@ -125,7 +125,7 @@ describe("HubSpot submission through the gate (mocked HTTP only, D-36)", () => {
     const { id, card } = await doneScan(scans);
     const m = mockHttp(200);
     const svc = new LeadService(scans, leads, new HubSpotForms("123456", "abc-guid", m.http));
-    const r = await svc.requestPdf(id, "lead@co.example", "https://crawlspace.example/scans/x");
+    const r = await svc.requestPdf(id, "lead@co.example", "https://crawlspace.example/scans/x", { consent: true }); // the tick (PRD-03 requirement 5)
     expect(r.ok && r.lead.hubspotStatus).toBe("sent");
     expect(m.calls).toHaveLength(1);
     expect(m.calls[0]!.url).toBe("https://api.hsforms.com/submissions/v3/integration/submit/123456/abc-guid");
@@ -146,7 +146,7 @@ describe("HubSpot submission through the gate (mocked HTTP only, D-36)", () => {
     const { id } = await doneScan(scans);
     const m = mockHttp(answer);
     const svc = new LeadService(scans, leads, new HubSpotForms("1", "g", m.http, 50));
-    const r = await svc.requestPdf(id, "lead@co.example", "");
+    const r = await svc.requestPdf(id, "lead@co.example", "", { consent: true }); // the tick (PRD-03 requirement 5)
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.lead).toMatchObject({ hubspotStatus: "failed", hubspotError: error });

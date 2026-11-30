@@ -8,7 +8,7 @@ import { Report } from "@/app/components/Report";
 import { ScanProgress } from "@/app/components/ScanProgress";
 import { formatScore } from "@/lib/report/grade";
 import { urlErrorText } from "@/lib/report/words";
-import { getScanService } from "@/server/scan-service";
+import { getLeadService, getScanService } from "@/server/scan-service";
 
 export const dynamic = "force-dynamic";
 const ROBOTS = { index: false, follow: false };
@@ -29,6 +29,8 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
   const pdfError = urlErrorText(typeof sp.pdf === "string" ? sp.pdf : null); // fixed sentences only (D-61)
   const scan = await (await getScanService()).store.get(id);
   if (!scan) notFound();
+  // The consent box is shown only when HubSpot lead capture is on (PRD-03 requirement 5)
+  const hubspot = scan.status === "done" && scan.report ? (await getLeadService()).hubspotEnabled : false;
   const failed = scan.status === "failed" ? plainError(scan.error ?? "the scan did not finish") : null;
   // robots.txt saying no is a finding about the site, not an error (Progress.dc.html note, D-62)
   const robots = !!scan.error && /robots\.txt/i.test(scan.error);
@@ -84,7 +86,7 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
         ) : null}
         {scan.status === "done" && scan.report ? (
           // The PDF panel sits just after "Fix these first" (review 2026-11-20 rank 9, Decision 4b, D-102).
-          <Report report={scan.report} scannedAt={scan.report.scorecard.fetchedAt} afterFixes={<PdfGate id={scan.id} initialError={pdfError} />} />
+          <Report report={scan.report} scannedAt={scan.report.scorecard.fetchedAt} afterFixes={<PdfGate id={scan.id} initialError={pdfError} hubspot={hubspot} />} />
         ) : null}
       </main>
       <BrandFooter />

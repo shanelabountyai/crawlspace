@@ -231,6 +231,9 @@ table.checks { min-width: 720px; }
 .pdf-form .btn { min-height: 48px; background: var(--panel-action); color: var(--panel-on-action); }
 .pdf-panel :focus-visible { outline-color: var(--panel-action); }
 .pdf-note { margin: 0; font-size: 13px; color: var(--panel-muted); }
+/* HubSpot consent tick on the PDF gate (PRD-03 requirement 5): a 24 px box, the whole label is the target */
+.pdf-consent { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--panel-ink); cursor: pointer; }
+.pdf-consent input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--panel-action); }
 .pdf-msg { margin: 0; display: flex; gap: 8px; font-size: 15px; }
 .pdf-msg.bad { color: var(--panel-bad); }
 .pdf-msg.good { color: var(--panel-good); }

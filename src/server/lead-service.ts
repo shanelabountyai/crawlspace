@@ -37,11 +37,17 @@ export async function scanPdf(scans: ScanStore, id: string): Promise<PdfFile | n
 export interface GateOptions {
   /** The bucket this request is counted in: `clientKey(req)` (D-78). Absent → the shared bucket. */
   client?: string;
+  /**
+   * The visitor ticked the box on the gate (PRD-03 requirement 5, D-132). Only the boolean `true` counts. Without it
+   * nothing is sent to HubSpot, whatever the flag says; the PDF and the local lead are the same either way (D-36).
+   */
+  consent?: boolean;
 }
 
 /**
  * The email gate in front of the PDF (D-35, D-36, D-38): validate, store the lead locally, optionally submit it to
- * HubSpot (flag off by default; a failure is recorded on the lead and never blocks the PDF), then return the PDF.
+ * HubSpot (flag off by default, and only when the visitor ticked the consent box; a failure is recorded on the lead
+ * and never blocks the PDF), then return the PDF.
  *
  * Limits (PRD-03 requirement 4): per scan and in total per hour, counted in the database inside the transaction
  * that inserts the lead; per client address per hour, counted in memory (leads do not record an address) with the
@@ -92,7 +98,11 @@ export class LeadService {
       giveBack?.();
       throw e;
     }
-    if (this.sink) {
+    if (this.sink && opts.consent !== true) {
+      // HubSpot is on but the box was not ticked: stored locally only, and the lead says why it was not sent.
+      await this.leads.setHubSpot(lead.id, "no-consent");
+      lead.hubspotStatus = "no-consent";
+    } else if (this.sink) {
       const r = await this.sink.submit(email, { pageUri, pageName: `Crawlspace report: ${scan.url}` });
       if (r.status === "sent") {
         await this.leads.setHubSpot(lead.id, "sent");
