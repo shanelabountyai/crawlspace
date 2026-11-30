@@ -1,0 +1,106 @@
+/**
+ * Every abuse, capacity and retention number in one place (PRD-03; owner decisions of 2026-11-28 to 2026-11-30,
+ * D-127). Change a number here and nowhere else. All counters that use them live in memory on the one app instance
+ * (D-29, D-70), so a restart or deploy starts them from zero.
+ */
+export const HOUR_MS = 3_600_000;
+
+/** Scans waiting or running at once (D-29). */
+export const QUEUE_LIMIT = 5;
+
+/** New scans one client address may start per hour (IPv6 by /64, D-78). Unset proxy hops: everyone shares this bucket. */
+export const SCANS_PER_CLIENT_PER_HOUR = 5;
+/** New scans per hour from all clients together. */
+export const SCANS_PER_HOUR_TOTAL = 60;
+/** A submit for an address that was queued, running or finished this recently gets the existing scan instead of a new crawl. */
+export const SAME_URL_REUSE_MS = 10 * 60_000;
+/**
+ * A scan still unfinished after this long is failed and the queue moves on. The crawler's own worst case is about
+ * 6 minutes: MAX_PAGES 15 x (REQUEST_TIMEOUT_MS 10 s + RENDER_TIMEOUT_MS 15 s).
+ */
+export const SCAN_DEADLINE_MS = 10 * 60_000;
+/** How long past its deadline a scan may still show as running before the page stops waiting for it. */
+export const SCAN_STALE_GRACE_MS = 60_000;
+
+/** PDF-gate submissions accepted per scan per hour (D-38). */
+export const PDF_PER_SCAN_PER_HOUR = 10;
+/** PDF-gate submissions one client address may make per hour, over all scans. */
+export const PDF_PER_CLIENT_PER_HOUR = 5;
+/** PDF-gate submissions per hour from all clients together. */
+export const PDF_PER_HOUR_TOTAL = 50;
+
+/** Longest `Evidence.detail` kept in a stored report. Scores are computed before the clip and are not affected. */
+export const EVIDENCE_DETAIL_MAX_CHARS = 2_000;
+/**
+ * Longest fix-list text field kept in a stored report. Derived, not a separate choice: a template fix quotes at
+ * most three evidence details after its own sentence, so four times the evidence clip always fits one.
+ */
+export const FIX_TEXT_MAX_CHARS = 4 * EVIDENCE_DETAIL_MAX_CHARS;
+
+/** After this many days a report's stored scorecard and fix list are emptied; the scan row and its leads stay. */
+export const REPORT_RETENTION_DAYS = 90;
+/** Expired reports are looked for at start-up and then at most this often, after a scan finishes. */
+export const PRUNE_EVERY_MS = 6 * HOUR_MS;
+
+/** What the production scan service is given (`resolveDeps`). A service built without limits applies none of the hourly ones. */
+export interface ScanLimits {
+  perClientPerHour?: number;
+  totalPerHour?: number;
+  reuseWindowMs?: number;
+  deadlineMs?: number;
+}
+export const PRODUCTION_SCAN_LIMITS: Readonly<Required<ScanLimits>> = Object.freeze({
+  perClientPerHour: SCANS_PER_CLIENT_PER_HOUR,
+  totalPerHour: SCANS_PER_HOUR_TOTAL,
+  reuseWindowMs: SAME_URL_REUSE_MS,
+  deadlineMs: SCAN_DEADLINE_MS,
+});
+
+export interface PdfLimits {
+  perScanPerHour?: number;
+  perClientPerHour?: number;
+  totalPerHour?: number;
+}
+export const PRODUCTION_PDF_LIMITS: Readonly<Required<PdfLimits>> = Object.freeze({
+  perScanPerHour: PDF_PER_SCAN_PER_HOUR,
+  perClientPerHour: PDF_PER_CLIENT_PER_HOUR,
+  totalPerHour: PDF_PER_HOUR_TOTAL,
+});
+
+/**
+ * Sliding-window counter in memory: how many things each key did in the last `windowMs`. `take` counts one and
+ * returns the way to give it back, so a caller can reserve a place before its first `await` and release it if the
+ * work is then refused. Only accepted work is ever counted, so the map is bounded by the limits themselves.
+ */
+export class WindowCounter {
+  private readonly hits = new Map<string, number[]>();
+  constructor(private readonly windowMs: number = HOUR_MS) {}
+
+  count(key: string, now: number): number {
+    const kept = (this.hits.get(key) ?? []).filter((t) => t > now - this.windowMs);
+    if (kept.length) this.hits.set(key, kept);
+    else this.hits.delete(key);
+    return kept.length;
+  }
+
+  take(key: string, now: number): () => void {
+    for (const k of [...this.hits.keys()]) this.count(k, now); // drop keys whose window has emptied
+    const list = this.hits.get(key) ?? [];
+    list.push(now);
+    this.hits.set(key, list);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const cur = this.hits.get(key);
+      const i = cur ? cur.indexOf(now) : -1;
+      if (i >= 0) cur!.splice(i, 1);
+      if (cur && cur.length === 0) this.hits.delete(key);
+    };
+  }
+
+  /** Keys currently counted (tests). */
+  get size(): number {
+    return this.hits.size;
+  }
+}

@@ -37,6 +37,7 @@ export const URL_ERRORS = {
   "scan-long": "That address is too long.",
   "scan-refused": "We only scan public websites at http:// or https:// addresses, so we didn't connect to that one.",
   "scan-busy": "The scanner is busy; try again in a minute.",
+  "scan-hourly": "The scanner has reached its hourly limit for new scans; try again later.",
   failed: "Something went wrong; try again.",
 } as const;
 export type UrlErrorCode = keyof typeof URL_ERRORS;
@@ -51,8 +52,18 @@ export function pdfErrorCode(status: number): UrlErrorCode {
   return status === 400 ? "pdf-email" : status === 429 ? "pdf-busy" : status === 409 ? "pdf-not-ready" : "failed";
 }
 
+/**
+ * What the scan service answers when it will not start a scan now (HTTP 429). One sentence covers both hourly limits
+ * (per client address and in total), because without CRAWLSPACE_TRUSTED_PROXY_HOPS every visitor shares one bucket
+ * and "you have started 5 scans" would be untrue for most of them. Proposed wording (PRD-03); Shane edits (PRD-04).
+ */
+export const SCAN_LIMIT_TEXT = {
+  busy: "the scanner is busy; try again in a minute",
+  hourly: "the scanner has reached its hourly limit for new scans; try again later",
+} as const;
+
 export function scanErrorCode(status: number, message: string): UrlErrorCode {
-  if (status === 429) return "scan-busy";
+  if (status === 429) return message === SCAN_LIMIT_TEXT.hourly ? "scan-hourly" : "scan-busy";
   if (/^refused:/i.test(message)) return "scan-refused";
   if (/too long/i.test(message)) return "scan-long";
   if (/enter a website address/i.test(message)) return "scan-empty";

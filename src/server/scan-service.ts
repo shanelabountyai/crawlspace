@@ -1,23 +1,39 @@
 import { assertAllowed, CrawlRefused, normaliseStartUrl, scanUrl, SsrfError, type CrawlOptions } from "@/lib/crawl";
 import { generateFixList, type FixListModel } from "@/lib/fixlist";
+import { SCAN_LIMIT_TEXT } from "@/lib/report/words";
 import { modelFromEnv } from "./anthropic-model";
 import { injectedDeps } from "./crawl-options";
 import { getDb } from "./db";
 import { hubspotFromEnv } from "./hubspot";
 import { LeadService } from "./lead-service";
+import { HOUR_MS, PRODUCTION_SCAN_LIMITS, QUEUE_LIMIT, WindowCounter, type ScanLimits } from "./limits";
 import { LeadStore, ScanStore, summariseCrawl } from "./store";
 
-/** Scans waiting or running at once (D-29). */
-export const QUEUE_LIMIT = 5;
+export { QUEUE_LIMIT } from "./limits";
 export const MAX_URL_LENGTH = 2048;
 
 export type SubmitResult = { ok: true; id: string; url: string } | { ok: false; status: 400 | 429; error: string };
+
+export interface SubmitOptions {
+  /** The bucket this submit is counted in: `clientKey(req)` (D-78). Absent → the shared bucket. */
+  client?: string;
+  /** The signed-in operator's rerun (D-40): not counted against the hourly limits. The queue limit still applies. */
+  operator?: boolean;
+}
 
 export interface ScanServiceDeps {
   crawl?: Pick<CrawlOptions, "guard" | "render" | "renderer">;
   model?: FixListModel | null;
   queueLimit?: number;
+  /** Hourly limits (PRD-03). Absent → none: production always passes them (`resolveDeps`). */
+  limits?: ScanLimits;
+  /** Milliseconds, for the limit windows (tests). */
+  now?: () => number;
 }
+
+/** The bucket of a request whose address is unknown; the same word operator sign-in uses (D-78). */
+const SHARED = "shared";
+const ALL = "all";
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -26,14 +42,24 @@ function message(e: unknown): string {
 /**
  * Web scans. Same path as the CLI: normaliseStartUrl + assertAllowed (SSRF guard) up front, then scanUrl
  * (crawl + engine) and the fix list. One crawl at a time, in process (D-29).
+ *
+ * Limits (PRD-03, D-127, D-128): after the guard has passed, one synchronous step checks every limit and takes every
+ * place it needs (per-client hour, total hour, queue), so submits that arrive together cannot all slip under a limit
+ * (the D-92 pattern). Only accepted new scans are counted; a refused submit costs nothing.
  */
 export class ScanService {
   private chain: Promise<void> = Promise.resolve();
   private pending = 0;
+  private readonly perClient = new WindowCounter(HOUR_MS);
+  private readonly total = new WindowCounter(HOUR_MS);
 
   constructor(readonly store: ScanStore, private readonly deps: ScanServiceDeps = {}) {}
 
-  async submit(input: unknown): Promise<SubmitResult> {
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
+  }
+
+  async submit(input: unknown, opts: SubmitOptions = {}): Promise<SubmitResult> {
     if (typeof input !== "string" || !input.trim()) return { ok: false, status: 400, error: "enter a website address" };
     if (input.length > MAX_URL_LENGTH) return { ok: false, status: 400, error: "that address is too long" };
     let url: string;
@@ -44,14 +70,22 @@ export class ScanService {
       if (e instanceof SsrfError) return { ok: false, status: 400, error: `refused: ${e.message}` };
       throw e;
     }
-    if (this.pending >= (this.deps.queueLimit ?? QUEUE_LIMIT)) return { ok: false, status: 429, error: "the scanner is busy; try again in a minute" };
+    // From here to the reservations nothing is awaited.
+    const limits = opts.operator ? {} : (this.deps.limits ?? {});
+    const now = this.now();
+    const client = opts.client ?? SHARED;
+    if (limits.perClientPerHour !== undefined && this.perClient.count(client, now) >= limits.perClientPerHour) return { ok: false, status: 429, error: SCAN_LIMIT_TEXT.hourly };
+    if (limits.totalPerHour !== undefined && this.total.count(ALL, now) >= limits.totalPerHour) return { ok: false, status: 429, error: SCAN_LIMIT_TEXT.hourly };
+    if (this.pending >= (this.deps.queueLimit ?? QUEUE_LIMIT)) return { ok: false, status: 429, error: SCAN_LIMIT_TEXT.busy };
     // Take the slot before the first await, so submits that arrive together cannot all pass the check (review 2026-11-20, CQ-1)
     this.pending++;
+    const giveBack = [limits.perClientPerHour !== undefined ? this.perClient.take(client, now) : null, limits.totalPerHour !== undefined ? this.total.take(ALL, now) : null];
     let id: string;
     try {
       id = await this.store.create(url);
     } catch (e) {
       this.pending--;
+      for (const give of giveBack) give?.();
       throw e;
     }
     this.chain = this.chain.then(() => this.run(id, url)).finally(() => {
@@ -81,12 +115,16 @@ export class ScanService {
 const KEY = Symbol.for("crawlspace.scanService");
 type Holder = { [KEY]?: Promise<ScanService> };
 
-/** Production wiring: real SSRF guard and the env-configured model, unless the e2e harness injected test deps (D-27). */
+/**
+ * Production wiring: real SSRF guard, the env-configured model and the production limits, unless the e2e harness
+ * injected test deps in process (D-27). No environment variable can change a limit.
+ */
 export function resolveDeps(): ScanServiceDeps {
   const injected = injectedDeps();
   return {
     crawl: injected?.crawl ? { guard: injected.crawl.guard } : {},
     model: injected && "model" in injected ? (injected.model ?? null) : modelFromEnv(),
+    limits: injected?.scanLimits ?? PRODUCTION_SCAN_LIMITS,
   };
 }
 

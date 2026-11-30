@@ -1,6 +1,6 @@
 import { scanErrorCode } from "@/lib/report/words";
 import { getScanService } from "@/server/scan-service";
-import { PUBLIC_MAX_BODY_BYTES, readSmallBody } from "@/server/operator-auth";
+import { clientKey, PUBLIC_MAX_BODY_BYTES, readSmallBody } from "@/server/operator-auth";
 import { withBasePath } from "@/lib/base-path";
 
 export const runtime = "nodejs";
@@ -23,7 +23,8 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "could not read the request" }, { status: 400 });
   }
   const svc = await getScanService();
-  const r = await svc.submit(url);
+  // Counted under the client address the trusted proxies report; one shared bucket until that is configured (D-78, PRD-03)
+  const r = await svc.submit(url, { client: clientKey(req) });
   if (!r.ok) {
     if (!isJson) return new Response(null, { status: 303, headers: { location: withBasePath(`/?error=${scanErrorCode(r.status, r.error)}#url`) } });
     return Response.json({ error: r.error }, { status: r.status });
