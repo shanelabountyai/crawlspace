@@ -23,6 +23,6 @@ export const e4CaptchaFirstStep: CheckDefinition = {
       if (hit) evidence.push({ url: p.url, detail: `${hit[1]} on the first step: agents stop here` });
     }
     if (evidence.length) return { status: "fail", evidence };
-    return { status: "pass", evidence: [{ detail: `${actionPages.length} ${actionPages.length === 1 ? "cart or sign-up page" : "cart or sign-up pages"} without a CAPTCHA` }] };
+    return { status: "pass", evidence: [{ detail: `no CAPTCHA found on ${actionPages.length} ${actionPages.length === 1 ? "cart or sign-up page" : "cart or sign-up pages"}` }] };
   },
 };

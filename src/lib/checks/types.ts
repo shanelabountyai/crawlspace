@@ -26,6 +26,8 @@ export interface Evidence {
    * and on reports stored before the flag existed.
    */
   passed?: boolean;
+  /** A line about the check as a whole ("2 of 3 fields labelled"), not one finding. Shown with the evidence, never quoted in a fix. */
+  summary?: true;
 }
 
 export interface CheckOutcome {

@@ -29,13 +29,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const host = hostOf(report.finalUrl);
   // The visitor pasted a page that is not the home page: say which page this report is for (PRD-04 requirement 3)
-  const deepPath = enteredDeepPath(enteredUrl);
-  let home = report.finalUrl;
-  try {
-    home = `${new URL(report.finalUrl).origin}/`;
-  } catch {
-    // keep the stored address
-  }
+  const deepPath = enteredDeepPath(enteredUrl, report.finalUrl);
 
   return (
     <>
@@ -56,7 +50,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
           <span className="callout-glyph" aria-hidden="true">
             i
           </span>
-          <span>{REPORT_TEXT.deepLink(deepPath, home)}</span>
+          <span>{REPORT_TEXT.deepLink(deepPath, report.finalUrl)}</span>
         </p>
       ) : null}
 
@@ -78,7 +72,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
           <p data-testid="score-summary">
             {applicable === 0
               ? "No check applied to this site, so there is nothing to score."
-              : `${counts.pass} of ${applicable} checks that apply passed, ${counts.partial} passed in part and ${counts.fail} failed.`}{" "}
+              : REPORT_TEXT.scoreSummary(counts.pass, applicable, counts.partial, counts.fail)}{" "}
             {fixList.items.length ? "Start with the first fix below." : ""}
           </p>
           {counts["not-applicable"] > 0 ? (

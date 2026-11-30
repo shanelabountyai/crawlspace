@@ -32,7 +32,7 @@ export const a2AiAgentsAllowed: CheckDefinition = {
       }
     }
     if (blocked === 0) {
-      return { status: "pass", evidence: [{ url: r.url, detail: `all ${agents.length} listed AI agents may fetch the home, key and action pages` }] };
+      return { status: "pass", evidence: [{ url: r.url, detail: `${agents.length === 1 ? "the 1 listed AI agent" : `all ${agents.length} listed AI agents`} may fetch the home, key and action pages` }] };
     }
     return { status: blocked === agents.length ? "fail" : "partial", evidence };
   },

@@ -217,10 +217,15 @@ table.checks { min-width: 720px; }
 .evidence code { margin-left: 4px; }
 /* "Details" toggles (PRD-04 requirement 4): native details/summary, so they open without JavaScript */
 details.tech { margin-top: 4px; font-size: 14px; }
-details.tech > summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px 0 0; cursor: pointer; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+details.tech > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 0; list-style: none; cursor: pointer; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+details.tech > summary::-webkit-details-marker { display: none; }
+/* open/closed cue: the marker inline-flex removes, drawn again */
+details.tech > summary::before { content: "▸"; text-decoration: none; display: inline-block; }
+details.tech[open] > summary::before { content: "▾"; }
 details.tech code { overflow-wrap: anywhere; }
 .callout-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.callout-body p { margin: 0; }
+.callout-body p { margin: 0; overflow-wrap: anywhere; }
+.callout.note > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .callout.note { background: var(--subtle); border: 1px solid var(--line); color: var(--ink-2); }
 /* the site in the score heading (PRD-04 requirement 7): its own line, as written, wrapping on a phone */
 .score-host { display: block; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }

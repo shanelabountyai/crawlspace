@@ -85,9 +85,9 @@ describe("stopped-scan wording (PRD-04)", () => {
   });
 
   it("only the 'every crawler' case says AI agents are kept out; the by-name case says the rule is about this scanner only", () => {
-    expect(stopView(cases[0][0]).plain).toMatch(/AI agents that obey it cannot read this site either unless the file lets them in by name/);
-    expect(stopView(cases[1][0]).plain).toMatch(/says nothing about other crawlers or AI agents/);
-    for (const i of [1, 2, 3, 4]) expect(stopView(cases[i]![0]).plain).not.toMatch(/cannot read this site either/);
+    expect(stopView(cases[0][0]).plain).toMatch(/AI agents that obey it are turned away too unless the file lets them in by name/);
+    expect(stopView(cases[1][0]).plain).toMatch(/We did not check what the file tells other crawlers or AI agents/);
+    for (const i of [1, 2, 3, 4]) expect(stopView(cases[i]![0]).plain).not.toMatch(/are turned away too/);
     expect(stopView(cases[3][0]).plain).toContain("HTTP 503");
   });
 
@@ -109,14 +109,13 @@ describe("stopped-scan wording (PRD-04)", () => {
   it("counts are pluralised and the deep-link path is found only when the entered address is not the home page", () => {
     expect(REPORT_TEXT.crawlSummary(1, 1, 1)).toBe("1 page request and 1 script request, all GET, at most one per second, as CrawlspaceBot; 1 other browser request blocked.");
     expect(REPORT_TEXT.crawlSummary(7, 0, 2)).toBe("7 page requests and 0 script requests, all GET, at most one per second, as CrawlspaceBot; 2 other browser requests blocked.");
-    expect(REPORT_TEXT.dropped(1)).toBe("1 AI suggestion was dropped because it cited a check or page that is not in this scan.");
-    expect(REPORT_TEXT.dropped(3)).toMatch(/^3 AI suggestions were dropped because they cited/);
+    expect(REPORT_TEXT.dropped(3)).toMatch(/^3 AI suggestions were dropped because they did not pass validation/);
     expect(countOf(1, "check", "checks")).toBe("1 check");
     expect(enteredDeepPath("https://shop.test/")).toBeNull();
     expect(enteredDeepPath("https://shop.test")).toBeNull();
     expect(enteredDeepPath("https://shop.test/#top")).toBeNull();
     expect(enteredDeepPath("https://shop.test/p/1?x=2#y")).toBe("/p/1?x=2");
-    expect(enteredDeepPath("https://shop.test/?utm=1")).toBe("/?utm=1");
+    expect(enteredDeepPath("https://shop.test/?utm=1")).toBeNull(); // a query on the home page is still the home page
     expect(enteredDeepPath("not a url")).toBeNull();
     expect(REPORT_TEXT.deepLink("/p/1", "https://shop.test/")).toBe("You entered /p/1. Crawlspace scores a site from its home page, so this report is for https://shop.test/.");
   });

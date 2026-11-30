@@ -14,8 +14,12 @@ const URL_IN_TEXT = /https?:\/\/[^\s"'<>`]+/gi;
  * absolute http(s) URL, so these are never acceptable, whatever they point at. A bare file name ("robots.txt"), a
  * path ("/sitemap.xml"), a host with no path ("schema.org") and an email address are not matched.
  */
-const PROTOCOL_RELATIVE_IN_TEXT = /(?<![:\w/])\/\/(?:[a-z0-9-]+\.)+[a-z]{2,24}[^\s"'<>`]*/gi;
-const SCHEMELESS_IN_TEXT = /(?<![\w@.:/-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?::\d{1,5})?\/[^\s"'<>`]*/gi;
+const PROTOCOL_RELATIVE_IN_TEXT = /(?<![:\w/])\/\/[\w[][^\s"'<>`]*/gi;
+const SCHEMELESS_IN_TEXT = /(?<![\w@.:/-])(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?\/[^\s"'<>`]*/gi;
+/** Any other scheme followed by "//" (ftp://, hxxp://): never an http(s) URL from the evidence. */
+const OTHER_SCHEME_IN_TEXT = /\b(?!https?:)[a-z][a-z0-9+.-]{1,15}:\/\/[^\s"'<>`]+/gi;
+/** Zero-width and joining characters that can hide inside a host name. */
+const INVISIBLE = /[\u200b-\u200d\u2060\ufeff\u00ad]/g;
 
 export class UnparseableOutput extends Error {
   constructor(message: string) {
@@ -50,10 +54,16 @@ function urlsInText(text: string): string[] {
   return (text.match(URL_IN_TEXT) ?? []).map((u) => u.replace(/[.,;:!?)\]}]+$/, ""));
 }
 
-/** Scheme-less URLs in prose, looked for after the absolute ones have been taken out. */
+/**
+ * URLs in prose that are not absolute http(s) URLs, looked for after the absolute ones have been taken out. The text
+ * is first put in compatibility form (NFKC: a fullwidth or ideographic full stop becomes ".") and invisible
+ * characters are removed, so a host cannot be disguised with them.
+ */
 function schemelessUrlsInText(text: string): string[] {
-  const rest = text.replace(URL_IN_TEXT, " ");
-  return [...(rest.match(PROTOCOL_RELATIVE_IN_TEXT) ?? []), ...(rest.replace(PROTOCOL_RELATIVE_IN_TEXT, " ").match(SCHEMELESS_IN_TEXT) ?? [])];
+  const plain = text.normalize("NFKC").replace(INVISIBLE, "").replace(/[\u3002\uff0e\uff61]/g, "."); // the dots a browser also reads as "."
+  const other = plain.match(OTHER_SCHEME_IN_TEXT) ?? [];
+  const rest = plain.replace(OTHER_SCHEME_IN_TEXT, " ").replace(URL_IN_TEXT, " ");
+  return [...other, ...(rest.match(PROTOCOL_RELATIVE_IN_TEXT) ?? []), ...(rest.replace(PROTOCOL_RELATIVE_IN_TEXT, " ").match(SCHEMELESS_IN_TEXT) ?? [])];
 }
 
 /**

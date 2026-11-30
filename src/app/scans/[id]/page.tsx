@@ -83,12 +83,13 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
                 {stop.title}
               </h1>
               {/* Plain sentence first; the stored reason, word for word, behind "Details" (PRD-04 requirement 4, D-62) */}
-              <div className={`callout ${stop.tone === "finding" ? "mid" : "bad"}`} role="alert" data-testid="scan-error" data-kind={stop.kind}>
+              <div className={`callout ${stop.tone === "finding" ? "mid" : "bad"}`} data-testid="scan-error" data-kind={stop.kind}>
                 <span className="callout-glyph" aria-hidden="true">
                   {stop.tone === "finding" ? "◐" : "✕"}
                 </span>
                 <div className="callout-body">
-                  <p>
+                  {/* only the sentence is the alert; opening the toggle below does not re-announce it */}
+                  <p role="alert">
                     {stop.lead ? <strong>{stop.lead} </strong> : null}
                     {stop.plain}
                   </p>

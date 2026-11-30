@@ -38,6 +38,6 @@ export const c1JsonLdParses: CheckDefinition = {
       return { status: "pass", evidence: [{ detail: `${count(ok, "JSON-LD block reads", "JSON-LD blocks read")} cleanly in the page as the server sends it`, technical: "parsed from the raw HTML" }] };
     }
     if (ok === 0 && renderedOnly === 0) return { status: "fail", evidence };
-    return { status: "partial", evidence: [{ detail: `${count(ok, "block reads", "blocks read")} cleanly, ${bad} ${bad === 1 ? "does" : "do"} not` }, ...evidence] };
+    return { status: "partial", evidence: [{ detail: `${count(ok, "block reads", "blocks read")} cleanly, ${bad} ${bad === 1 ? "does" : "do"} not`, summary: true }, ...evidence] };
   },
 };

@@ -30,7 +30,7 @@ export const a4NoBotWall: CheckDefinition = {
       }
     }
     if (evidence.length === 0) {
-      return { status: "pass", evidence: [{ detail: `${pages.length} pages served normally (no 401/403/429/503, no challenge markers)` }] };
+      return { status: "pass", evidence: [{ detail: `${pages.length} ${pages.length === 1 ? "page" : "pages"} served normally (no 401/403/429/503, no challenge markers)` }] };
     }
     return { status: homeWalled ? "fail" : "partial", evidence };
   },

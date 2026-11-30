@@ -66,23 +66,26 @@ export function ScanForm({ initialError, initialUrl }: { initialError?: string |
         </div>
       </div>
       {msg ? (
-        <p className="callout bad form-error" role="alert" id="scan-error">
+        <div className="callout bad form-error" id="scan-error">
           <span className="callout-glyph" aria-hidden="true">
             ✕
           </span>
-          <span className="callout-body">
-            <span>
+          <div className="callout-body">
+            {/* only the sentence is the alert; the toggle below it is not part of the live region */}
+            <p role="alert">
               {msg.lead && msg.tone === "stop" ? <strong>{msg.lead} </strong> : null}
               {msg.plain}
-            </span>
+            </p>
             {msg.technical ? (
               <details className="tech">
                 <summary>{REPORT_TEXT.details}</summary>
-                <code>{msg.technical}</code>
+                <p>
+                  <code>{msg.technical}</code>
+                </p>
               </details>
             ) : null}
-          </span>
-        </p>
+          </div>
+        </div>
       ) : null}
     </form>
   );

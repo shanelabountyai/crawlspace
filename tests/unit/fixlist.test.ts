@@ -87,8 +87,9 @@ describe("template fixes quote only what is not passing (PRD-04 requirements 1-2
         for (const e of k.evidence) {
           if (k.status === "not-applicable") expect(e.passed, `${name} ${k.id}`).toBeUndefined();
           else expect(typeof e.passed, `${name} ${k.id} "${e.detail}"`).toBe("boolean");
-          if (k.status === "pass") expect(e.passed, `${name} ${k.id}`).toBe(true);
-          if (k.status === "fail" && k.id !== "E3") expect(e.passed, `${name} ${k.id} "${e.detail}"`).toBe(false);
+          // B2 and E3 judge page by page while their status comes from the site as a whole, so one page may differ
+          if (k.status === "pass" && k.id !== "B2") expect(e.passed, `${name} ${k.id}`).toBe(true);
+          if (k.status === "fail" && k.id !== "E3" && k.id !== "B2") expect(e.passed, `${name} ${k.id} "${e.detail}"`).toBe(false);
         }
   });
 
@@ -96,7 +97,7 @@ describe("template fixes quote only what is not passing (PRD-04 requirements 1-2
     for (const { name, c } of all) {
       const list = templateFixList(c);
       for (const k of c.checks.filter((x) => x.status === "partial" || x.status === "fail")) {
-        const failing = k.evidence.filter((e) => e.passed === false);
+        const failing = k.evidence.filter((e) => e.passed === false && !e.summary);
         const passing = k.evidence.filter((e) => e.passed === true);
         expect(failing.length, `${name} ${k.id}`).toBeGreaterThan(0);
         const fix = list.items.find((f) => f.checkId === k.id)!;

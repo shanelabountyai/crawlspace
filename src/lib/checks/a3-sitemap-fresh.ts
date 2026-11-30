@@ -21,14 +21,14 @@ export const a3SitemapFresh: CheckDefinition = {
       .map((m) => Date.parse(m[1]!))
       .filter((n) => Number.isFinite(n));
     if (dates.length === 0) {
-      return { status: "partial", evidence: [{ url, detail: `${locs} URLs but no <lastmod>: agents cannot tell what changed` }] };
+      return { status: "partial", evidence: [{ url, detail: `${locs} ${locs === 1 ? "URL" : "URLs"} but no <lastmod>: agents cannot tell what changed` }] };
     }
     const newest = Math.max(...dates);
     const ageDays = Math.floor((Date.parse(snapshot.fetchedAt) - newest) / 86_400_000);
     const newestIso = new Date(newest).toISOString().slice(0, 10);
     if (ageDays <= FRESH_DAYS) {
-      return { status: "pass", evidence: [{ url, detail: `${locs} URLs; newest lastmod ${newestIso} (${ageDays} days before scan)` }] };
+      return { status: "pass", evidence: [{ url, detail: `${locs} ${locs === 1 ? "URL" : "URLs"}; newest lastmod ${newestIso} (${ageDays} ${ageDays === 1 ? "day" : "days"} before scan)` }] };
     }
-    return { status: "partial", evidence: [{ url, detail: `stale: newest lastmod ${newestIso} is ${ageDays} days old (> ${FRESH_DAYS})` }] };
+    return { status: "partial", evidence: [{ url, detail: `stale: newest lastmod ${newestIso} is ${ageDays} ${ageDays === 1 ? "day" : "days"} old (> ${FRESH_DAYS})` }] };
   },
 };

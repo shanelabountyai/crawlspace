@@ -25,7 +25,7 @@ test("acceptance 4 and 6: no jargon in the visitor's report; the host is in the 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Agent-readiness score for walledshop.test:${SITES}`);
 
   const dropped = page.getByTestId("fix-dropped");
-  await expect(dropped).toHaveText("3 AI suggestions were dropped because they cited a check or page that is not in this scan.");
+  await expect(dropped).toHaveText("3 AI suggestions were dropped because they did not pass validation against this scan (for example, they cited a check or page that is not in it).");
   await expect(page.locator('section[aria-labelledby="fixes-h"]').getByTestId("fix-dropped")).toHaveCount(0);
   await expect(page.locator('section[aria-labelledby="crawl-h"]').getByTestId("fix-dropped")).toHaveCount(1);
   await expect(page.locator(".callout").filter({ hasText: "AI suggestions" })).toHaveCount(0);
@@ -43,11 +43,13 @@ test("requirement 4: 'Details' opens the technical evidence without JavaScript, 
   const row = page.locator('tr[data-check="F1"]');
   const toggle = row.locator("details.tech > summary");
   await expect(toggle).toHaveText("Details for F1, item 1");
+  expect(await toggle.evaluate((el) => getComputedStyle(el, "::before").content)).toBe('"▸"');
   const tech = row.locator("details.tech > span");
   await expect(tech).toBeHidden();
   await expect(row).toContainText(/slowest page took \d+ ms to start answering/);
   await toggle.click();
   await expect(tech).toBeVisible();
+  expect(await toggle.evaluate((el) => getComputedStyle(el, "::before").content)).toBe('"▾"');
   await expect(tech).toContainText("time to first byte (TTFB)");
   const box = await toggle.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -101,8 +103,9 @@ test("acceptance 5: each robots.txt case has its own title and plain sentence; t
   expect(titles.size).toBe(3);
   // only the "every crawler" case says other agents are kept out
   await scan(page, site("botonly.test"), "failed");
-  await expect(page.getByTestId("scan-error")).toContainText("says nothing about other crawlers or AI agents");
-  await expect(page.getByTestId("scan-error")).not.toContainText("cannot read this site either");
+  await expect(page.getByTestId("scan-error")).toContainText("We did not check what the file tells other crawlers or AI agents.");
+  await expect(page.getByTestId("scan-error")).not.toContainText("are turned away too");
+  await expect(page.getByTestId("scan-error").getByRole("alert").locator("details")).toHaveCount(0); // the toggle is outside the live region
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });

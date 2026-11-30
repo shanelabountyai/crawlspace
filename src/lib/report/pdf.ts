@@ -197,16 +197,8 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
   const siteType = `${SITE_TYPE_WORD[card.siteType] ?? card.siteType} (${SITE_TYPE_SOURCE[card.siteTypeSource] ?? card.siteTypeSource})`;
   w.text(`Scanned ${scannedOn(card.fetchedAt)} · site type ${siteType}`, { size: 9, color: MUTED, gap: 10 });
 
-  const deepPath = enteredDeepPath(input.enteredUrl);
-  if (deepPath) {
-    let home = input.finalUrl;
-    try {
-      home = `${new URL(input.finalUrl).origin}/`;
-    } catch {
-      // keep the stored address
-    }
-    w.text(REPORT_TEXT.deepLink(deepPath, home), { size: 9, color: MUTED, gap: 10 });
-  }
+  const deepPath = enteredDeepPath(input.enteredUrl, input.finalUrl);
+  if (deepPath) w.text(REPORT_TEXT.deepLink(deepPath, input.finalUrl), { size: 9, color: MUTED, gap: 10 });
 
   // Overall: score box (PdfReport.dc.html). The readiness word follows the D-34 letter tone.
   w.ensure(90);

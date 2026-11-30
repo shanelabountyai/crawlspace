@@ -116,14 +116,15 @@ export const TEMPLATES: Record<string, Template> = {
 export function templateFix(input: FixInput): FixItem {
   const t = TEMPLATES[input.checkId];
   if (!t) throw new Error(`no fix-list template for check ${input.checkId}`);
-  const failing = input.evidence.filter((e) => e.passed === false);
+  const items = input.evidence.filter((e) => !e.summary); // a line about the whole check is not a finding
+  const failing = items.filter((e) => e.passed === false);
   const details = failing.map((e) => e.detail).filter(Boolean);
   const quoted = details.length ? ` ${FIX_TEXT.notPassing} ${details.slice(0, 3).join("; ")}${details.length > 3 ? "; …" : ""}.` : "";
   let partly = "";
   if (input.status === "partial") {
     const pages = new Map<string, boolean>();
-    const countable = input.evidence.length > 0 && input.evidence.every((e) => e.url && e.passed !== undefined);
-    if (countable) for (const e of input.evidence) pages.set(e.url!, (pages.get(e.url!) ?? true) && e.passed === true);
+    const countable = items.length > 0 && items.every((e) => e.url && e.passed !== undefined);
+    if (countable) for (const e of items) pages.set(e.url!, (pages.get(e.url!) ?? true) && e.passed === true);
     const passed = [...pages.values()].filter(Boolean).length;
     partly = ` ${countable && pages.size >= 2 && passed > 0 && passed < pages.size ? FIX_TEXT.passedOn(passed, pages.size) : FIX_TEXT.partlyPassing}`;
   }

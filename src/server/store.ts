@@ -96,6 +96,7 @@ export function clipScorecard(card: Scorecard): Scorecard {
         detail: clipText(e.detail, max),
         ...(e.url === undefined ? {} : { url: clipText(e.url, max) }),
         ...(e.selector === undefined ? {} : { selector: clipText(e.selector, max) }),
+        ...(e.technical === undefined ? {} : { technical: clipText(e.technical, max) }),
       })),
     })),
   };

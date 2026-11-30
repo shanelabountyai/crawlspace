@@ -53,22 +53,30 @@ export const REPORT_TEXT = {
   /** Requirement 8 (D-28 still holds: visible to the visitor), now a plain line under "How this site was read". */
   dropped: (n: number) =>
     n === 1
-      ? "1 AI suggestion was dropped because it cited a check or page that is not in this scan."
-      : `${n} AI suggestions were dropped because they cited a check or page that is not in this scan.`,
+      ? "1 AI suggestion was dropped because it did not pass validation against this scan (for example, it cited a check or page that is not in it)."
+      : `${n} AI suggestions were dropped because they did not pass validation against this scan (for example, they cited a check or page that is not in it).`,
+  scoreSummary: (passed: number, applicable: number, partial: number, failed: number) =>
+    `${passed} of ${applicable} ${applicable === 1 ? "check that applies" : "checks that apply"} passed, ${partial} passed in part and ${failed} failed.`,
   crawlSummary: (pages: number, scripts: number, blocked: number) =>
     `${countOf(pages, "page request", "page requests")} and ${countOf(scripts, "script request", "script requests")}, all GET, at most one per second, as CrawlspaceBot; ${countOf(blocked, "other browser request", "other browser requests")} blocked.`,
 } as const;
 
 /**
- * The path a visitor entered when it was not the home page ("/"), else null (PRD-04 requirement 3). The scan row
- * keeps the address as entered; the crawl always starts at the home page (D-120).
+ * The path a visitor entered when the report is for another page, else null (PRD-04 requirement 3). The scan row keeps
+ * the address as entered; the crawl always starts at the home page (D-120). No note for the home page itself, for a
+ * query on the home page (tracking parameters), or when the entered address is the page the report is for (a home
+ * page that redirects to /en-us/, entered as /en-us/).
  */
-export function enteredDeepPath(enteredUrl: string | null | undefined): string | null {
+export function enteredDeepPath(enteredUrl: string | null | undefined, finalUrl?: string): string | null {
   if (!enteredUrl) return null;
   try {
     const u = new URL(enteredUrl);
-    const path = `${u.pathname}${u.search}`;
-    return path === "/" || path === "" ? null : path;
+    if (u.pathname === "/" || u.pathname === "") return null;
+    if (finalUrl) {
+      const f = new URL(finalUrl);
+      if (f.origin === u.origin && f.pathname === u.pathname) return null;
+    }
+    return `${u.pathname}${u.search}`;
   } catch {
     return null;
   }
@@ -98,16 +106,20 @@ const sentence = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) + (/[.!?]$
 export function stopView(error: string | null | undefined): StopView {
   const m = (error ?? "").trim();
   const reason = m.replace(/^refused:\s*/i, "");
-  const robots = /robots\.txt/i.test(m);
+  // Only the crawler's own robots.txt sentences count, not a host or path that merely contains the words
+  const robots = /^robots\.txt(?: on \S+ \(the home page redirects there\))? (?:disallows |returned \d{3};|could not be read \()/.test(reason);
   if (robots) {
     const base = { tone: "finding" as const, lead: "Finding:", technical: verbatim(reason), operator: "Stopped: robots.txt" };
     const dis = /disallows CrawlspaceBot( by name)? from (\S+); not scanning$/.exec(reason);
+    const who = dis?.[1] ? "CrawlspaceBot" : "crawlers it does not name";
     if (dis && dis[2] !== "/")
-      return { ...base, kind: "robots-path", title: "This site's robots.txt blocks the page its address leads to", plain: `robots.txt does not let crawlers read ${dis[2]}, which is where this address leads, so we stopped. Other parts of the site may be open.` };
+      return { ...base, kind: "robots-path", title: "This site's robots.txt blocks the page its address leads to", plain: `robots.txt does not let ${who} read ${dis[2]}, a page this address leads to, so we stopped. Other parts of the site may be open.` };
+    // "by name": the file has a group that names CrawlspaceBot. Other crawlers may be in the same group, or blocked by
+    // another one, so the sentence says only what was not checked.
     if (dis && dis[1])
-      return { ...base, kind: "robots-bot", title: "This site's robots.txt blocks CrawlspaceBot", plain: "robots.txt names CrawlspaceBot and tells it not to read the site, so we stopped without reading any page. That rule is about this scanner only: it says nothing about other crawlers or AI agents." };
+      return { ...base, kind: "robots-bot", title: "This site's robots.txt blocks CrawlspaceBot", plain: "robots.txt has a rule that names CrawlspaceBot and tells it not to read the home page, so we stopped without reading any page. We did not check what the file tells other crawlers or AI agents." };
     if (dis)
-      return { ...base, kind: "robots-all", title: "This site asks crawlers not to read it", plain: "That is a finding, not an error: robots.txt tells every crawler it does not name to stay out, so AI agents that obey it cannot read this site either unless the file lets them in by name. We stopped without reading any page." };
+      return { ...base, kind: "robots-all", title: "This site asks crawlers not to read it", plain: "robots.txt tells every crawler it does not name not to read the home page, so AI agents that obey it are turned away too unless the file lets them in by name. We stopped without reading any page." };
     const status = /returned (\d{3}); treating as disallow-all/.exec(reason);
     if (status)
       return { ...base, kind: "robots-error", title: "This site's robots.txt could not be loaded", plain: `The server answered with an error (HTTP ${status[1]}) when asked for robots.txt. Crawlers are expected to treat that as "do not read", so we stopped without reading any page. Try again later.` };
