@@ -1,11 +1,12 @@
-# Crawlspace path proxy (Cloudflare Worker) — template, not deployed
+# Crawlspace path proxy (Cloudflare Worker)
 
 Serves Crawlspace at a path of `assess.labintelligence.co` (for example `https://assess.labintelligence.co/agent-check`)
 while the app keeps running on Render. Only that path goes to Render; every other path on `assess` (the Use-Case
 Scorer Lite and anything else) is passed through untouched. Decisions: D-103 to D-106 in `docs/DECISIONS.md`.
 
-Nothing here has been deployed, and no Cloudflare or Render setting has been changed. The path name is **not decided**;
-`/agent-check` below is only the example used in the tests.
+**Deployed 2026-12-01** as the Worker `crawlspace-proxy`, serving https://assess.labintelligence.co/agent-readiness
+(path decided in D-147; Render built with `CRAWLSPACE_BASE_PATH=/agent-readiness`). `/agent-check` below is only the
+example used in the tests.
 
 ## Files
 
