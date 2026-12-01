@@ -24,3 +24,9 @@ Build-log #25: agent-readiness scanner. Point it at a site, get a scorecard (/10
 
 ## Commands
 `npm test` · `npm run lint` · `npm run typecheck` · `npm run build` · `npm run e2e` · `npm run e2e:base-path` · `npm run scan:fixture` · `npm run demo`
+
+## Morning pickup (after an overnight cloud run)
+1. Read the run's PR and the top section of `NEXT.md`: what was built, decided and left open, and the gate output.
+2. **Clean, green, no open questions:** nothing to do; merge-when-green handles it (D-148). No need to pull it down.
+3. **Needs judgment, checks failed, or it touches deploy or secrets:** pick it up locally. `git fetch`, check out the PR branch in VS Code, start Claude Code. It reads this file and `NEXT.md`, so it continues on the same branch and PR.
+4. Make the decisions in that local session, not in chat, and record each one in the decision log (`docs/DECISIONS.md`) so tonight's run builds on it.
