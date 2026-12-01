@@ -2,7 +2,7 @@
 
 Agent-readiness scanner: point it at a site, get a scorecard of how well AI agents can read and act on it, plus a ranked fix list.
 
-**Live: https://crawlspace.onrender.com**
+**Live: https://assess.labintelligence.co/agent-readiness** (through a Cloudflare Worker, D-147; also direct at https://crawlspace.onrender.com)
 
 Build-log #25. Status: **Phase 4 (lead capture, operator page, PDF export, deploy notes)** on top of Phases 1–3 (engine, crawler, web UI), plus the **design pass** (Claude Design look from `docs/design/`, gap screens, design/UX/accessibility review; PRD §9). **Deployed on Render** at https://crawlspace.onrender.com by the owner on 2026-11-19 (D-65), from the `Dockerfile` and `render.yaml` in the repo; the operator page is off there (D-72). Steps and caveats in `docs/DEPLOY.md`. Spec in `docs/PRD.md`, plans in `docs/PHASE1_PLAN.md` … `docs/PHASE4_PLAN.md`, decisions in `docs/DECISIONS.md`, hand-off in `NEXT.md`.
 
