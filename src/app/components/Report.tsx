@@ -96,16 +96,14 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
             const tone = toneClass(v);
             return (
               <li key={k} className="cat" data-testid={`category-${k}`} data-grade={letter}>
+                {/* the name once, next to its grade (PRD-05 requirement 3; review 2026-11-20, DS-4: "A · Access" over "Access") */}
                 <div className="cat-top">
-                  <span className="cat-key" aria-hidden="true">
-                    {k} · {CATEGORIES[k].split(" ")[0]}
-                  </span>
-                  <span>
+                  <span className="cat-name">{CATEGORIES[k]}</span>
+                  <span className="cat-grade-wrap">
                     <span className="sr-only">Grade </span>
                     <span className={`cat-grade fg-${tone}`}>{letter}</span>
                   </span>
                 </div>
-                <span className="cat-name">{CATEGORIES[k]}</span>
                 <div className="cat-bar" aria-hidden="true">
                   <span className={`bg-${tone}`} style={{ width: `${v === null ? 0 : Math.max(0, Math.min(100, v))}%` }} />
                 </div>
