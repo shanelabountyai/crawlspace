@@ -324,9 +324,9 @@ details.tech code { overflow-wrap: anywhere; }
   .site-header-inner { padding: var(--space-12) var(--space-16); gap: var(--space-8); }
   .brand { gap: var(--space-8); min-width: 0; }
   .brand svg { width: 24px; height: 24px; flex: none; }
-  .brand-name { font-size: var(--text-17); }
+  .brand-name { font-size: var(--text-15); } /* Phone.dc.html: 16 px brand, 14 px action; 15 and 13 here so the row holds with wide fallback fonts (D-158) */
   .brand-trail { display: none; }
-  .site-header .btn { flex: none; padding: 0 var(--space-12); font-size: var(--text-15); }
+  .site-header .btn { flex: none; padding: 0 var(--space-12); font-size: var(--text-13); }
   .page, .page.narrow, .page.progress-page { padding: var(--space-20) var(--space-16) var(--space-40); gap: var(--space-24); }
   /* scan details as a column, as on Phone.dc.html; a chip that wraps is a box, not a pill (PRD-05 requirement 7, DS-10) */
   .scan-details { flex-direction: column; align-items: flex-start; gap: var(--space-4); font-size: var(--text-13); }

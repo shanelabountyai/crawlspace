@@ -121,6 +121,9 @@ test("acceptance 5: the phone header is one row no taller than the artboard's, o
   await walledReport(page);
   const header = (await page.getByTestId("brand-header").boundingBox())!;
   expect(header.height).toBeLessThanOrEqual(PHONE_HEADER);
+  // CI's Chromium falls back to a wider font than a laptop with Inter (CI saw 121 px): hold the row with DejaVu Sans too
+  await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", sans-serif !important; }' });
+  expect((await page.getByTestId("brand-header").boundingBox())!.height, "DejaVu Sans").toBeLessThanOrEqual(PHONE_HEADER);
   const brand = (await page.getByTestId("brand-header").locator(".brand").boundingBox())!;
   const action = (await page.getByTestId("brand-header").getByRole("link", { name: "Scan another site" }).boundingBox())!;
   expect(Math.abs(brand.y + brand.height / 2 - (action.y + action.height / 2))).toBeLessThanOrEqual(2);
