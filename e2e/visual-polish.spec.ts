@@ -95,13 +95,16 @@ test("acceptance 4: six category cards on one row at 1280", async ({ page }) => 
   expect(new Set(tops).size).toBe(1);
 });
 
-test("acceptance 5: the phone header is one row no taller than the artboard's (68 px), on the form and the report", async ({ page }) => {
+// Phone.dc.html header: 12 px padding, a 44 px target, 12 px padding and a 1 px bottom border = 69 px (the PRD's "68 px row" without the border)
+const PHONE_HEADER = 69;
+
+test("acceptance 5: the phone header is one row no taller than the artboard's, on the form and the report", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  expect((await page.getByTestId("brand-header").boundingBox())!.height).toBeLessThanOrEqual(68);
+  expect((await page.getByTestId("brand-header").boundingBox())!.height).toBeLessThanOrEqual(PHONE_HEADER);
   await walledReport(page);
   const header = (await page.getByTestId("brand-header").boundingBox())!;
-  expect(header.height).toBeLessThanOrEqual(68);
+  expect(header.height).toBeLessThanOrEqual(PHONE_HEADER);
   const brand = (await page.getByTestId("brand-header").locator(".brand").boundingBox())!;
   const action = (await page.getByTestId("brand-header").getByRole("link", { name: "Scan another site" }).boundingBox())!;
   expect(Math.abs(brand.y + brand.height / 2 - (action.y + action.height / 2))).toBeLessThanOrEqual(2);
