@@ -21,7 +21,20 @@ function Sparkle() {
  * `afterFixes` is placed right after "Fix these first": the scan page puts the PDF panel there (review 2026-11-20
  * rank 9, Decision 4b, D-102).
  */
-export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: ReportView; scannedAt: string | null; afterFixes?: ReactNode; enteredUrl?: string }) {
+export function Report({
+  report,
+  scannedAt,
+  afterFixes,
+  enteredUrl,
+  saved,
+}: {
+  report: ReportView;
+  scannedAt: string | null;
+  afterFixes?: ReactNode;
+  enteredUrl?: string;
+  /** The saved example (PRD-06, D-161): its request counts are not known, and its heading says it is an example. */
+  saved?: { label: string; pagesText: string; crawlNote: string };
+}) {
   const { scorecard: card, fixList, crawl } = report;
   const counts = { pass: 0, partial: 0, fail: 0, "not-applicable": 0 };
   for (const c of card.checks) counts[c.status]++;
@@ -40,7 +53,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
           Site type: <strong data-testid="site-type">{SITE_TYPE_WORD[card.siteType] ?? card.siteType}</strong> ({SITE_TYPE_SOURCE[card.siteTypeSource] ?? card.siteTypeSource})
         </span>
         <span>
-          {plural(crawl.pageRequests, "page request", "page requests")} (15 at most){scannedAt ? <> · {formatWhen(scannedAt)}</> : null}
+          {saved ? saved.pagesText : <>{plural(crawl.pageRequests, "page request", "page requests")} (15 at most)</>}{scannedAt ? <> · {formatWhen(scannedAt)}</> : null}
         </span>
         <span>
           Scanned URL <code data-testid="final-url">{report.finalUrl}</code>
@@ -58,7 +71,10 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
       <section aria-labelledby="score-h" className="score-card">
         <div className="score-main" data-testid="overall-score">
           <h1 id="score-h" className="score-h">
-            {REPORT_TEXT.scoreHeading} <span className="score-host">{REPORT_TEXT.scoreFor(host)}</span>
+            {REPORT_TEXT.scoreHeading} <span className="score-host">
+              {REPORT_TEXT.scoreFor(host)}
+              {saved ? <> ({saved.label})</> : null}
+            </span>
           </h1>
           <div className="score-line">
             <span className="overall-num">{formatScore(card.overall)}</span>
@@ -246,7 +262,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
         <h2 id="crawl-h" className="section-title">
           How this site was read
         </h2>
-        <p data-testid="crawl-summary">{REPORT_TEXT.crawlSummary(crawl.pageRequests, crawl.assetRequests, crawl.blockedBrowserRequests)}</p>
+        <p data-testid="crawl-summary">{saved ? saved.crawlNote : REPORT_TEXT.crawlSummary(crawl.pageRequests, crawl.assetRequests, crawl.blockedBrowserRequests)}</p>
         {/* Moved here from an amber callout above the fixes (PRD-04 requirement 8, D-143): still shown to the visitor (D-28), as a plain line */}
         {fixList.dropped.total > 0 ? <p data-testid="fix-dropped">{REPORT_TEXT.dropped(fixList.dropped.total)}</p> : null}
         {crawl.skipped.length ? (

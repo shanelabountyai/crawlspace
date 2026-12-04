@@ -157,3 +157,19 @@ test("PRD-05 requirement 10: without JavaScript the progress page's 'Check again
   await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done", { timeout: 60_000 });
   await ctx.close();
 });
+
+test("PRD-06: robots.txt, sitemap.xml and llms.txt are served under the base path and name base-path URLs", async ({ request }) => {
+  const robots = await request.get(`${BP}/robots.txt`);
+  expect(robots.status()).toBe(200);
+  const r = await robots.text();
+  expect(r).toContain(`Sitemap: http://127.0.0.1:7901${BP}/sitemap.xml`);
+  expect(r).toContain(`Disallow: ${BP}/api/`);
+  const sitemap = await request.get(`${BP}/sitemap.xml`);
+  expect(sitemap.status()).toBe(200);
+  expect(await sitemap.text()).toContain(`<loc>http://127.0.0.1:7901${BP}/</loc>`);
+  const llms = await request.get(`${BP}/llms.txt`);
+  expect(llms.status()).toBe(200);
+  expect(await llms.text()).toContain(`(http://127.0.0.1:7901${BP}/)`);
+  const example = await request.get(`${BP}/example`);
+  expect(example.status()).toBe(200);
+});

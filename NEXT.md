@@ -1,8 +1,40 @@
 # Crawlspace — next
 
+## PRD-06: demo script and dogfood example (scheduled run, 2026-12-04, branch `prd-06/demo-dogfood`)
+
+Second PR of the run, cut from main 6305762 after PRD-05 was merged (PR #23, merge commit 6305762; `check` and
+`docker` green on its head 1e269d0). Whether this one was merged is in the PR. **Nothing was deployed**; no hosting
+setting, environment variable or secret was touched; the model and HubSpot were never called. **No schema change, no
+migration, no new dependency.** Your answers are D-159.
+
+- **The example scan did not run.** `npm run scan labintelligence.co -- --save examples/labintelligence-co` ended
+  with "refused: could not resolve labintelligence.co: getaddrinfo ENOTFOUND labintelligence.co" (the sandbox resolves
+  no outside names, D-160). No example is committed; the home link, `/example`, and the sitemap and llms.txt lines
+  stay hidden until `examples/labintelligence-co/snapshot.json` exists.
+- **Built:** `docs/DEMO.md` in six stops (D-162); `/robots.txt`, `/sitemap.xml`, `/llms.txt` served by the app (text a
+  proposal, D-163; absolute URLs need `CRAWLSPACE_PUBLIC_ORIGIN`, D-164); `/example` renders the saved scan from
+  `examples/` with no database row and no email gate, says it is a saved example, and the home page links to it when it
+  exists (D-161).
+- **No score, status, weight or band changed**; CS-01..CS-05 untouched; no existing test changed except additions.
+- **Independent review (D-165):** 2 must-fix, 5 should-fix, 8 nits; both must-fixes and the should-fixes fixed with
+  tests.
+- **Gate:** in the PR body (before = PRD-05's after: 788/788 unit, e2e 40/40, base-path 5/5).
+- **Not verified:** anything on the live site or Render; a real example of labintelligence.co; Crawlspace's own live
+  score; a real phone; a screen reader; Safari and Firefox; `scripts/check-migrations.sh` and the Docker image locally.
+
+**Your hand steps, in order:**
+
+1. You: read the wording list in the PR (example banner, home link, robots.txt and llms.txt text: proposals).
+2. You: on your machine, `npm run scan labintelligence.co -- --save examples/labintelligence-co`, look at the
+   result, commit the folder (a PR; CI must stay green).
+3. You: edit `src/lib/dogfood.ts` (robots.txt rules, llms.txt wording) if you want.
+4. You: on Render, set `CRAWLSPACE_PUBLIC_ORIGIN=https://assess.labintelligence.co` if you want a sitemap (D-164).
+5. You: start a manual Render deploy (it also ships PRD-05), open `/agent-readiness/example`, and scan
+   `crawlspace.onrender.com`; write that score into `docs/DEMO.md` as verified live (PRD-06 requirement 6).
+
 ## PRD-05: visual and accessibility polish (scheduled run, 2026-12-04, branch `prd-05/visual-a11y-polish`)
 
-First of two PRs from the same run (PRD-06 follows only if this one is merged and main stays green). Base `main`
+First of two PRs from the same run. **Merged** (PR #23, merge commit 6305762) under D-126 / D-148. Base `main`
 28600a3 (PR #21 merged; not moved during the build). Whether it was merged is in the PR. **Nothing was deployed**;
 no Render, Cloudflare or other hosting setting, environment variable or secret was touched; the model and HubSpot
 were never called. **No schema change, no migration, no new dependency.** Your answers are D-149.
