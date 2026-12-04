@@ -198,6 +198,7 @@ h1, h2, h3 { font-family: var(--font-head); }
 .progress-track { height: 10px; border-radius: var(--radius-pill); background: var(--line-soft); overflow: hidden; position: relative; }
 .progress-bar { position: absolute; top: 0; bottom: 0; width: 30%; background: var(--accent); border-radius: var(--radius-pill); animation: slide 1.6s ease-in-out infinite; }
 @keyframes slide { 0% { left: -30%; } 100% { left: 100%; } }
+.noscript-refresh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
 @media (prefers-reduced-motion: reduce) { .progress-bar { animation: none; left: 0; width: 30%; } }
 
 /* Report (Main.dc.html, Phone.dc.html) */
