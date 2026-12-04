@@ -1,8 +1,10 @@
 /**
  * The origin written into /robots.txt, /sitemap.xml and /llms.txt (PRD-06 requirement 3, D-164). Those files need
- * absolute URLs. `CRAWLSPACE_PUBLIC_ORIGIN` (optional, not a secret), e.g. `https://assess.labintelligence.co`, names the
- * public host when the app sits behind the Cloudflare Worker; unset, the request's own origin is used (on Render that is
- * the onrender.com host). X-Forwarded-Host is not trusted for this.
+ * absolute URLs, and the app cannot know its public host: `next start` builds request URLs from its bind address
+ * (0.0.0.0 in the Docker image), not from the Host header, and behind the Cloudflare Worker the public host is another
+ * one again. So it comes only from `CRAWLSPACE_PUBLIC_ORIGIN` (optional, not a secret), e.g.
+ * `https://assess.labintelligence.co`. Unset or invalid: robots.txt has no Sitemap line, /sitemap.xml answers 404 and
+ * llms.txt uses relative links (review M1, D-165).
  */
 export const PUBLIC_ORIGIN_ENV = "CRAWLSPACE_PUBLIC_ORIGIN";
 
@@ -20,6 +22,6 @@ export function parsePublicOrigin(raw: string | undefined | null): string | null
   }
 }
 
-export function publicOrigin(requestUrl: string, env: Record<string, string | undefined> = process.env): string {
-  return parsePublicOrigin(env[PUBLIC_ORIGIN_ENV]) ?? new URL(requestUrl).origin;
+export function publicOrigin(env: Record<string, string | undefined> = process.env): string | null {
+  return parsePublicOrigin(env[PUBLIC_ORIGIN_ENV]);
 }

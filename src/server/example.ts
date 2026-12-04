@@ -25,6 +25,19 @@ async function build(dir: string): Promise<ExampleReport | null> {
   return exampleFromDir(dir);
 }
 
+/**
+ * For the pages that only link to the example (home, sitemap, llms.txt): a broken example folder is logged and treated
+ * as no example, so it can never take the landing page down (review D-165). /example itself uses loadExample and fails.
+ */
+export async function exampleOrNull(): Promise<ExampleReport | null> {
+  try {
+    return await loadExample();
+  } catch (e) {
+    console.error(`crawlspace: the example report in ${exampleDir()} could not be read: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
 /** The example report, or null when no example has been saved yet. A broken example is an error, not a silent null. */
 export function loadExample(): Promise<ExampleReport | null> {
   const dir = exampleDir();

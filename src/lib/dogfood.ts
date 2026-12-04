@@ -9,24 +9,24 @@
 /** Paths a crawler has no reason to read: the API, the operator page and private report links (D-35, D-39). */
 export const ROBOTS_DISALLOW = ["/api/", "/operator", "/scans/"] as const;
 
-/** Absolute URL of a path on this deployment: origin + base path + path ("/" stays "/" after the base path). */
-export function publicUrl(origin: string, basePath: string, path: string): string {
-  return `${origin.replace(/\/$/, "")}${basePath}${path}`;
+/** URL of a path on this deployment: origin + base path + path; relative (base path + path) when the origin is unknown. */
+export function publicUrl(origin: string | null, basePath: string, path: string): string {
+  return `${(origin ?? "").replace(/\/$/, "")}${basePath}${path}`;
 }
 
-export function robotsTxt(origin: string, basePath: string): string {
+/** robots.txt; the Sitemap line needs an absolute URL, so it is left out when the public origin is not set (D-164). */
+export function robotsTxt(origin: string | null, basePath: string): string {
   return [
     "# Crawlspace by Lab Intelligence",
     "User-agent: *",
     "Allow: /",
     ...ROBOTS_DISALLOW.map((p) => `Disallow: ${basePath}${p}`),
     "",
-    `Sitemap: ${publicUrl(origin, basePath, "/sitemap.xml")}`,
-    "",
+    ...(origin ? [`Sitemap: ${publicUrl(origin, basePath, "/sitemap.xml")}`, ""] : []),
   ].join("\n");
 }
 
-export function llmsTxt(origin: string, basePath: string, example: { host: string } | null): string {
+export function llmsTxt(origin: string | null, basePath: string, example: { host: string } | null): string {
   const lines = [
     "# Crawlspace by Lab Intelligence",
     "",

@@ -175,8 +175,10 @@ export const EXAMPLE_TEXT = {
   eyebrow: "Example report",
   banner: (host: string, when: string) =>
     `This is a saved example, not a live scan: Crawlspace scanned ${host} on ${when}. It does not change when the site changes.`,
+  headingLabel: "saved example",
+  pagesSaved: (pages: number) => `${countOf(pages, "page", "pages")} saved`,
   crawlNote: (pages: number) =>
-    `The saved scan kept ${countOf(pages, "page", "pages")}; it does not keep how many requests the scan made. Scores and fixes are worked out from those pages with the same checks as every scan.`,
+    `The saved scan kept ${countOf(pages, "page", "pages")}; it does not keep how many requests the scan made. The score comes from those pages with the same checks as every scan; the fixes are the standard ones, not written by AI.`,
   scanYours: "Scan your own site",
 } as const;
 

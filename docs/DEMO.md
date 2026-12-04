@@ -26,7 +26,8 @@ Which commit Render serves is not recorded in the repo; Shane deploys by hand (a
    then the link is not shown. **Not yet available: no example scan has been committed.**
 4. **You:** Crawlspace's own score (PRD-06 requirement 6). Scan `crawlspace.onrender.com` on the live site after the
    PRD-06 deploy and write the score here as **verified live** with the date. **Not yet scanned.** Its robots.txt,
-   sitemap.xml and llms.txt are served by the app since PRD-06 (text: `src/lib/dogfood.ts`, a proposal you edit).
+   sitemap.xml and llms.txt are served by the app since PRD-06 (text: `src/lib/dogfood.ts`, a proposal you edit; the
+   sitemap needs `CRAWLSPACE_PUBLIC_ORIGIN`, `docs/DEPLOY.md`).
 
 ## The walk-through
 
@@ -37,7 +38,7 @@ Which commit Render serves is not recorded in the repo; Shane deploys by hand (a
 | 3 | Score and grades | The score out of 100 with "Ready", "Partly ready" or "Not ready", then six letter grades: Access, Readable without JS, Structured data, Machine guidance, Actionability, Speed. | A weighted share of the checks that apply; checks that do not apply are left out, not counted as passes. Letters: A 90+, B 80+, C 70+, D 60+, F below 60 (D-34). | **verified locally** (the walled fixture shop: 65.1 / 100, "Partly ready"). Live: **not yet clicked through by the owner** |
 | 4 | The fix list | "Fix these first": each fix names the page it found the problem on and the check it comes from. | With an API key the list is written by AI, and a validator throws out any suggestion that cites a check or page the scan did not produce (D-28, CS-04). Without a key each failing check gets a standard fix. | **verified locally**, with templates and with a recorded model reply. Whether the live site has an API key: **not verified** |
 | 5 | The PDF | "Take this report to your team", right after the fixes. Type `not-an-email` (refused: "Check the address."), then a real address and press **Download PDF**. | The report on screen is free; only the PDF asks for an email (D-35). The email is stored with the scan; HubSpot is off unless switched on (D-36). | **verified locally** (refusal shown, a PDF downloaded). Live: **not yet clicked through by the owner**; opening it from a real inbox or phone is an owner step |
-| 6 | How it was governed | `docs/DECISIONS.md` and `tests/invariants/`. | Every judgment call is a numbered decision with the options and who can change it. Five rules are tests that cannot be skipped: same input, same score (CS-01); polite crawling (CS-02); no private addresses (CS-03); no invented fixes (CS-04); not-applicable is not a pass (CS-05). | **verified locally**: both exist in the repo (`tests/unit/docs-links.test.ts` checks every path named here) |
+| 6 | How it was governed | `docs/DECISIONS.md` and `tests/invariants/`. | Every judgment call is a numbered decision with the options and who can change it. Five rules are tests that cannot be skipped: same input, same score (CS-01); polite crawling (CS-02); no private addresses (CS-03); no invented fixes (CS-04); not-applicable is not a pass (CS-05). | Files, not a screen: both exist in the repo (`tests/unit/docs-links.test.ts` checks every path named here). Showing them in a demo: **not yet clicked through by the owner** |
 
 ## What to leave out
 
@@ -53,7 +54,7 @@ Which commit Render serves is not recorded in the repo; Shane deploys by hand (a
 If the live site is slow or down, the README "Demo script" runs the same product on a laptop with no internet after
 `npm ci`: `npm run demo`, then http://127.0.0.1:7901 with the fixture sites `http://walledshop.test:7911/` and
 `http://goodshop.test:7911/`. Every local mark above was produced on that harness. Until a real example is committed,
-the harness's "See an example report" link opens a fixture shop, not labintelligence.co.
+the harness's "See an example report" link opens a fixture shop, not labintelligence.co (always, by design).
 
 Read `docs/REVIEW-2026-11-20.md` before a demo for what is still open. Evidence for the live marks:
 `docs/RELEASE_NOTES.md` "Live verification".

@@ -56,8 +56,12 @@ test("acceptance 3: the home page links to the example report, which opens with 
   await expect(page.getByTestId("pdf-gate")).toHaveCount(0);
   await expect(page.getByLabel("Work email")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
-  // the request counts of a live scan are not claimed
+  // the request counts of a live scan are not claimed, at the top or at the bottom (review M2, D-165)
   await expect(page.getByTestId("crawl-summary")).toContainText("The saved scan kept");
+  await expect(page.getByRole("region", { name: "Scan details" })).not.toContainText("page request");
+  await expect(page.getByRole("region", { name: "Scan details" })).toContainText(/\d+ pages? saved/);
+  // the heading itself says it is an example (screen-reader users jump to the h1, review S5)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("(saved example)");
   await expect(page).toHaveTitle(/^Example report: /);
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { EXAMPLE_TEXT, urlErrorText } from "@/lib/report/words";
-import { loadExample } from "@/server/example";
+import { exampleOrNull } from "@/server/example";
 import { BrandHeader } from "./components/BrandBar";
 import { ScanForm } from "./components/ScanForm";
 
@@ -9,7 +9,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const error = urlErrorText(typeof sp.error === "string" ? sp.error : null); // no-JS form post refused (D-61)
   // Only when a saved example exists (PRD-06 requirement 5): the link never promises a report that is not there
-  const example = await loadExample();
+  const example = await exampleOrNull();
   return (
     <>
       <BrandHeader />

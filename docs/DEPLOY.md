@@ -32,7 +32,7 @@ The owner's steps are under [Render](#render-chosen-host-d-65).
 | `CRAWLSPACE_HUBSPOT_ENABLED` | unset → off | `1` turns on the HubSpot form submission (D-05, D-36), and only for visitors who tick the consent box on the gate (PRD-03) |
 | `HUBSPOT_PORTAL_ID`, `HUBSPOT_FORM_GUID` | unset | both needed when the flag is `1`; the form must have an `email` field |
 | `CRAWLSPACE_BASE_PATH` | unset → served at the root | **build time**, not a secret. Serve under a path of another site, e.g. `/agent-check` (D-103). Starts with `/`, no trailing slash, letters/digits/`-`/`_`; `next build` refuses anything else. Changing it needs a rebuild. See [Serving at a path](#serving-at-a-path-d-103-to-d-106) |
-| `CRAWLSPACE_PUBLIC_ORIGIN` | unset → the request's own origin | optional, not a secret, read at run time (PRD-06, D-164). The public origin written into `/robots.txt`, `/sitemap.xml` and `/llms.txt`, e.g. `https://assess.labintelligence.co`. Behind the Cloudflare Worker the app sees the onrender.com host, so without it those files name crawlspace.onrender.com. Must be a bare http(s) origin (no path); anything else is ignored |
+| `CRAWLSPACE_PUBLIC_ORIGIN` | unset → robots.txt has no Sitemap line, `/sitemap.xml` answers 404, llms.txt links are relative | optional, not a secret, read at run time (PRD-06, D-164). The public origin written into `/robots.txt`, `/sitemap.xml` and `/llms.txt`, e.g. `https://assess.labintelligence.co` (the base path is added by the app). The app cannot learn it from requests: `next start` sees its bind address, and the Worker's public host differs from Render's. Must be a bare http(s) origin (no path); anything else is ignored as if unset |
 
 Nothing in the environment can relax the SSRF guard (D-23, D-27).
 
@@ -457,8 +457,9 @@ default is unchanged (unset).
 The app serves `/robots.txt`, `/sitemap.xml` and `/llms.txt` itself (text in `src/lib/dogfood.ts`, a proposal Shane
 edits). With a base path they are served under it (`/agent-readiness/robots.txt`); crawlers read robots.txt only at a
 host's root, so on assess.labintelligence.co the root robots.txt belongs to whatever serves the root, not to
-Crawlspace. Set `CRAWLSPACE_PUBLIC_ORIGIN` so the absolute URLs in these files name the public host. Not verified on
-the live site.
+Crawlspace. Set `CRAWLSPACE_PUBLIC_ORIGIN` so these files can carry absolute URLs (without it there is no sitemap). A
+malformed `examples/labintelligence-co` folder makes `/example` fail but is logged and ignored by the home page,
+sitemap and llms.txt. Not verified on the live site.
 
 ## Before going public (any option)
 

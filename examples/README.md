@@ -14,5 +14,5 @@ model call), so the page changes only when the files or the checks change. Commi
 page shows "See an example report" once `snapshot.json` is there.
 
 **Status (2026-12-04): not saved yet.** The scheduled run could not reach labintelligence.co from its sandbox (DNS
-lookup refused), so the example is your hand step. Until then the link is hidden on the live site; the e2e harness
-uses a fixture shop in its place.
+lookup refused), so the example is your hand step. Until it is committed and deployed, the link stays hidden; the
+e2e harness always uses a fixture shop in its place.
