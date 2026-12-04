@@ -164,6 +164,8 @@ h1, h2, h3 { font-family: var(--font-head); }
 
 /* Status: word, glyph, colour */
 .pill { display: inline-flex; align-items: center; gap: var(--space-8); border-radius: var(--radius-pill); padding: var(--space-4) var(--space-12); font-weight: 600; font-size: var(--text-13); white-space: nowrap; }
+/* status glyphs are inline SVG (PRD-05 requirement 2): one size whatever the system font */
+.status-glyph { flex: none; width: 1em; height: 1em; }
 .pill-lg { padding: var(--space-4) var(--space-12); font-size: var(--text-15); }
 .tone-pass { background: var(--pass-bg); color: var(--pass-fg); }
 .tone-partial { background: var(--partial-bg); color: var(--partial-fg); }

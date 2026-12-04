@@ -4,6 +4,7 @@ import { formatScore, letterFor } from "@/lib/report/grade";
 import { enteredDeepPath, FIX_SOURCE_TEXT, REPORT_TEXT } from "@/lib/report/words";
 import type { ReportView } from "@/server/store";
 import { formatWhen, hostOf, LABEL_TEXT, readinessFor, SITE_TYPE_SOURCE, SITE_TYPE_WORD, STATUS, toneClass } from "./present";
+import { StatusGlyph } from "./StatusGlyph";
 
 const SOURCE_TEXT = FIX_SOURCE_TEXT;
 
@@ -64,7 +65,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
             {card.overall === null ? null : <span className="overall-outof">/ 100</span>}
           </div>
           <span className={`pill pill-lg tone-${ready.tone}`} data-testid="readiness">
-            <span aria-hidden="true">{ready.glyph}</span>
+            <StatusGlyph tone={ready.tone} />
             {ready.word}
           </span>
         </div>
@@ -203,7 +204,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
                     </td>
                     <td className="nowrap">
                       <span className={`pill tone-${s.tone}`}>
-                        <span aria-hidden="true">{s.glyph}</span>
+                        <StatusGlyph tone={s.tone} />
                         {s.word}
                       </span>
                     </td>
