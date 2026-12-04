@@ -309,8 +309,13 @@ details.tech code { overflow-wrap: anywhere; }
 
 /* Phone (390 px artboards) */
 @media (max-width: 640px) {
-  .site-header-inner { padding: var(--space-12) var(--space-16); }
-  .brand-name { font-size: var(--text-17); }
+  /* one 68 px row as on Phone.dc.html (PRD-05 requirement 4, DS-5): 24 px mark, no "/ Crawlspace" trail, a compact action */
+  .site-header-inner { padding: var(--space-12) var(--space-16); flex-wrap: nowrap; gap: var(--space-8); }
+  .brand { gap: var(--space-8); min-width: 0; }
+  .brand svg { width: 24px; height: 24px; flex: none; }
+  .brand-name { font-size: var(--text-17); white-space: nowrap; }
+  .brand-trail { display: none; }
+  .site-header .btn { flex: none; padding: 0 var(--space-12); font-size: var(--text-15); }
   .page, .page.narrow { padding: var(--space-20) var(--space-16) var(--space-40); gap: var(--space-24); }
   .page.narrow { padding-top: var(--space-28); }
   .site-footer { padding: 0 var(--space-16) var(--space-32); }
@@ -319,7 +324,8 @@ details.tech code { overflow-wrap: anywhere; }
   .section-title { font-size: var(--text-20); }
   .scan-host { font-size: var(--text-20); }
   .scan-form { padding: var(--space-16); }
-  .scan-form .btn-lg { width: 100%; }
+  /* one width rule for a form's submit button at phone width: the full row (PRD-05 requirement 4) */
+  .field-row > .btn { width: 100%; }
   .score-card { padding: var(--space-20); gap: var(--space-16); }
   .overall-num { font-size: var(--text-72); }
   .overall-outof { font-size: var(--text-20); }
@@ -345,5 +351,4 @@ details.tech code { overflow-wrap: anywhere; }
   .checks td + td { margin-top: var(--space-8); }
   table.checks { min-width: 0; }
   .pdf-panel { padding: var(--space-20); }
-  .pdf-form .btn { width: 100%; }
 }
