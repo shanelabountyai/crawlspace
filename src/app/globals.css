@@ -294,7 +294,8 @@ details.tech code { overflow-wrap: anywhere; }
 /* Operator tables (PRD-05 requirement 1; review 2026-11-20, DS-1, UX-7, A11Y-5): actions right after the site, compact
    grades, long addresses wrap, so no action is off screen at 1280 or 1440; stacked rows at phone width */
 .op-table td { padding: var(--space-12) var(--space-16); }
-.op-site { min-width: 14rem; }
+.op-site { min-width: 10rem; }
+.op-when { min-width: 7rem; }
 .op-site code { overflow-wrap: anywhere; }
 .op-leads { min-width: 640px; }
 .actions { flex-wrap: nowrap; }
@@ -366,7 +367,7 @@ details.tech code { overflow-wrap: anywhere; }
   .pdf-panel { padding: var(--space-20); }
   .op-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .op-table, .op-table tbody, .op-table tr, .op-table td { display: block; width: 100%; }
-  .op-leads, .op-site { min-width: 0; }
+  .op-leads, .op-site, .op-when { min-width: 0; }
   .op-table tr { padding: var(--space-12) var(--space-16); border-top: 1px solid var(--line-soft); }
   .op-table tbody tr:first-child { border-top: 0; }
   .op-table td, .op-table td.actions-cell { padding: 0; border: 0; }

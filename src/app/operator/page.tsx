@@ -195,7 +195,7 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
                 <tbody>
                   {scans.map((s) => (
                     <tr key={s.id} data-scan={s.id} data-status={s.status}>
-                      <td className="nowrap" data-label="Created">{formatWhen(s.createdAt)}</td>
+                      <td className="op-when" data-label="Created">{formatWhen(s.createdAt)}</td>
                       <td data-label="Site" className="op-site">
                         <code>{s.url}</code>
                       </td>
