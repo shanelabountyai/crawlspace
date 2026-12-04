@@ -262,7 +262,7 @@ details.tech code { overflow-wrap: anywhere; }
 .score-host { display: block; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 .crawl p, .crawl ul { margin: 0; font-size: var(--text-15); color: var(--ink-2); }
 .crawl ul { padding-left: var(--space-20); }
-.pdf-panel { background: var(--panel); color: var(--panel-ink); border-radius: var(--radius-16); padding: var(--space-28); display: flex; flex-wrap: wrap; gap: var(--space-24); align-items: flex-end; }
+.pdf-panel { background: var(--panel); color: var(--panel-ink); border-radius: var(--radius-16); padding: var(--space-28); display: flex; flex-wrap: wrap; gap: var(--space-24); align-items: flex-start; } /* flex-start: an error under the form no longer drops the heading (PRD-05 requirement 5, DS-8) */
 .pdf-panel h2 { margin: 0; font-size: var(--text-24); font-weight: 600; }
 .pdf-copy { flex: 1 1 340px; display: flex; flex-direction: column; gap: var(--space-8); }
 .pdf-copy p { margin: 0; color: var(--panel-muted); }
