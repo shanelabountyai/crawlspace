@@ -129,3 +129,21 @@ test("the page always has a title while a scan result is on screen, including th
   await page.waitForTimeout(500); // longer than the gap that was seen (about 300 ms)
   expect(await page.evaluate(() => (window as unknown as { __untitled: string[] }).__untitled)).toEqual([]);
 });
+
+test("touch targets (PRD-05 requirement 1, A11Y-5): the operator's 'Latest leads' links are at least 44 px tall and named with the email and time", async ({ page, request }) => {
+  await scan(page, site("walledshop.test"), "done");
+  const id = page.url().split("/").pop()!;
+  expect((await request.post(`/api/scans/${id}/pdf`, { form: { email: "a11y-lead@example.com" }, maxRedirects: 0 })).status()).toBeLessThan(400);
+  await page.goto("/operator");
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const links = page.getByTestId("operator-leads").locator("tbody a");
+  expect(await links.count()).toBeGreaterThan(0);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const small = await links.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.outerHTML.slice(0, 80)));
+    expect(small, `${width} px`).toEqual([]);
+  }
+  const named = page.getByTestId("operator-leads").getByRole("link", { name: /, report for a11y-lead@example\.com, .+ UTC$/ });
+  await expect(named.first()).toBeVisible();
+});
