@@ -168,6 +168,18 @@ export const SCAN_SCREEN_TEXT = {
   },
 } as const;
 
+/** The saved example report (PRD-06 requirement 5; proposal, Shane edits). */
+export const EXAMPLE_TEXT = {
+  homeLink: "See an example report",
+  homeHint: (host: string) => `· a saved scan of ${host}, no email needed`,
+  eyebrow: "Example report",
+  banner: (host: string, when: string) =>
+    `This is a saved example, not a live scan: Crawlspace scanned ${host} on ${when}. It does not change when the site changes.`,
+  crawlNote: (pages: number) =>
+    `The saved scan kept ${countOf(pages, "page", "pages")}; it does not keep how many requests the scan made. Scores and fixes are worked out from those pages with the same checks as every scan.`,
+  scanYours: "Scan your own site",
+} as const;
+
 /** The progress page without JavaScript (PRD-05 requirement 10; proposal, Shane edits). */
 export const PROGRESS_TEXT = {
   noScriptRefresh: (seconds: number) => `This page checks for your report every ${seconds} seconds.`,

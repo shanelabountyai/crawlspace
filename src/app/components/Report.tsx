@@ -21,7 +21,20 @@ function Sparkle() {
  * `afterFixes` is placed right after "Fix these first": the scan page puts the PDF panel there (review 2026-11-20
  * rank 9, Decision 4b, D-102).
  */
-export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: ReportView; scannedAt: string | null; afterFixes?: ReactNode; enteredUrl?: string }) {
+export function Report({
+  report,
+  scannedAt,
+  afterFixes,
+  enteredUrl,
+  crawlNote,
+}: {
+  report: ReportView;
+  scannedAt: string | null;
+  afterFixes?: ReactNode;
+  enteredUrl?: string;
+  /** Replaces the request counts under "How this site was read" when they are not known (the saved example, PRD-06). */
+  crawlNote?: string;
+}) {
   const { scorecard: card, fixList, crawl } = report;
   const counts = { pass: 0, partial: 0, fail: 0, "not-applicable": 0 };
   for (const c of card.checks) counts[c.status]++;
@@ -246,7 +259,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
         <h2 id="crawl-h" className="section-title">
           How this site was read
         </h2>
-        <p data-testid="crawl-summary">{REPORT_TEXT.crawlSummary(crawl.pageRequests, crawl.assetRequests, crawl.blockedBrowserRequests)}</p>
+        <p data-testid="crawl-summary">{crawlNote ?? REPORT_TEXT.crawlSummary(crawl.pageRequests, crawl.assetRequests, crawl.blockedBrowserRequests)}</p>
         {/* Moved here from an amber callout above the fixes (PRD-04 requirement 8, D-143): still shown to the visitor (D-28), as a plain line */}
         {fixList.dropped.total > 0 ? <p data-testid="fix-dropped">{REPORT_TEXT.dropped(fixList.dropped.total)}</p> : null}
         {crawl.skipped.length ? (
