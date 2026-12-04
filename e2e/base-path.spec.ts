@@ -141,3 +141,19 @@ test("operator: sign-in, cookie path, exports, rerun and sign-out all stay under
   expect((await context.cookies()).find((c) => c.name === "cs_op")).toBeUndefined();
   expect((await page.request.get(`${BP}/api/operator/export/scans`)).status()).toBe(401);
 });
+
+test("PRD-05 requirement 10: without JavaScript the progress page's 'Check again' link stays under the base path", async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: "http://127.0.0.1:7901" });
+  const page = await ctx.newPage();
+  await page.goto(BP);
+  await page.getByLabel("Website address").fill(site("slowshop.test"));
+  await page.getByRole("button", { name: "Scan my site" }).click();
+  await expect(page).toHaveURL(SCAN_URL_RE);
+  const id = page.url().split("/").pop()!;
+  await expect(page.getByTestId("scan-progress")).toBeVisible();
+  await expect(page.getByTestId("check-again")).toHaveAttribute("href", `${BP}/scans/${id}`);
+  await page.getByTestId("check-again").click();
+  await expect(page).toHaveURL(SCAN_URL_RE);
+  await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done", { timeout: 60_000 });
+  await ctx.close();
+});

@@ -4,6 +4,7 @@ import { formatScore, letterFor } from "@/lib/report/grade";
 import { enteredDeepPath, FIX_SOURCE_TEXT, REPORT_TEXT } from "@/lib/report/words";
 import type { ReportView } from "@/server/store";
 import { formatWhen, hostOf, LABEL_TEXT, readinessFor, SITE_TYPE_SOURCE, SITE_TYPE_WORD, STATUS, toneClass } from "./present";
+import { StatusGlyph } from "./StatusGlyph";
 
 const SOURCE_TEXT = FIX_SOURCE_TEXT;
 
@@ -64,7 +65,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
             {card.overall === null ? null : <span className="overall-outof">/ 100</span>}
           </div>
           <span className={`pill pill-lg tone-${ready.tone}`} data-testid="readiness">
-            <span aria-hidden="true">{ready.glyph}</span>
+            <StatusGlyph tone={ready.tone} />
             {ready.word}
           </span>
         </div>
@@ -95,16 +96,14 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
             const tone = toneClass(v);
             return (
               <li key={k} className="cat" data-testid={`category-${k}`} data-grade={letter}>
+                {/* the name once, next to its grade (PRD-05 requirement 3; review 2026-11-20, DS-4: "A · Access" over "Access") */}
                 <div className="cat-top">
-                  <span className="cat-key" aria-hidden="true">
-                    {k} · {CATEGORIES[k].split(" ")[0]}
-                  </span>
-                  <span>
+                  <span className="cat-name">{CATEGORIES[k]}</span>
+                  <span className="cat-grade-wrap">
                     <span className="sr-only">Grade </span>
                     <span className={`cat-grade fg-${tone}`}>{letter}</span>
                   </span>
                 </div>
-                <span className="cat-name">{CATEGORIES[k]}</span>
                 <div className="cat-bar" aria-hidden="true">
                   <span className={`bg-${tone}`} style={{ width: `${v === null ? 0 : Math.max(0, Math.min(100, v))}%` }} />
                 </div>
@@ -203,7 +202,7 @@ export function Report({ report, scannedAt, afterFixes, enteredUrl }: { report: 
                     </td>
                     <td className="nowrap">
                       <span className={`pill tone-${s.tone}`}>
-                        <span aria-hidden="true">{s.glyph}</span>
+                        <StatusGlyph tone={s.tone} />
                         {s.word}
                       </span>
                     </td>

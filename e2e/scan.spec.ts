@@ -85,7 +85,8 @@ test("design pass: unknown report links get the not-found screen; the report wor
   await page.setViewportSize({ width: 390, height: 844 });
   await startScan(page, site("walledshop.test"));
   await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");
-  await expect(page.getByTestId("readiness")).toHaveText(/^.(Ready|Partly ready|Not ready)$/);
+  await expect(page.getByTestId("readiness")).toHaveText(/^(Ready|Partly ready|Not ready)$/); // PRD-05 requirement 2: the glyph is an SVG now, not a text character
+  await expect(page.getByTestId("readiness").locator("svg.status-glyph")).toHaveCount(1);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

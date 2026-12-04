@@ -25,6 +25,14 @@ async function main() {
   // robots.txt cases for the stopped-scan wording (PRD-04 requirement 5): only CrawlspaceBot named; the file answers 503
   sites.site("botonly.test", { "/robots.txt": { type: "text/plain", body: "User-agent: CrawlspaceBot\nDisallow: /\n" }, "/": { body: "<h1>open to others</h1>" } });
   sites.site("robots503.test", { "/robots.txt": { status: 503, type: "text/plain", body: "busy" }, "/": { body: "<h1>home</h1>" } });
+  // A plain site with nine linked pages: at one request a second its scan stays on the progress page for several
+  // seconds, so the progress screen can be checked in a browser (PRD-05 requirements 7, 9, 10).
+  const slowPages = Array.from({ length: 8 }, (_, i) => `/p${i + 1}`);
+  sites.site("slowshop.test", {
+    "/robots.txt": { type: "text/plain", body: "User-agent: *\nAllow: /\n" },
+    "/": { body: `<html><head><title>Slow shop</title></head><body><h1>Slow shop</h1>${slowPages.map((p) => `<a href="${p}">${p}</a>`).join(" ")}</body></html>` },
+    ...Object.fromEntries(slowPages.map((p) => [p, { body: `<html><head><title>${p}</title></head><body><h1>Page ${p}</h1><a href="/">home</a></body></html>` }])),
+  });
   sites.site("closed.test", { "/robots.txt": { type: "text/plain", body: "User-agent: *\nDisallow: /\n" }, "/": { body: "<h1>closed</h1>" } });
 
   const deps: InjectedScanDeps = {
