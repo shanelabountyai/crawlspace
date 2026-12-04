@@ -233,7 +233,9 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
                         {s.categories
                           ? CATS.map((c) => (
                               <span key={c} className="grade-item">
-                                <abbr title={CATEGORIES[c]}>{c}</abbr> <strong>{letterFor(s.categories![c] ?? null)}</strong>
+                                <abbr title={CATEGORIES[c]}>{c}</abbr>
+                                {/* the name for screen readers: an abbr title is not read reliably (review should-fix, D-158) */}
+                                <span className="sr-only"> {CATEGORIES[c]}</span> <strong>{letterFor(s.categories![c] ?? null)}</strong>
                               </span>
                             ))
                           : ""}

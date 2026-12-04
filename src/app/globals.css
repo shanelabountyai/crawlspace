@@ -219,6 +219,7 @@ h1, h2, h3 { font-family: var(--font-head); }
 .cat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-14); padding: var(--space-16); display: flex; flex-direction: column; gap: var(--space-8); }
 .cat-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-8); }
 .cat-grade-wrap { flex: none; }
+.cat-top .cat-name { min-width: 0; overflow-wrap: anywhere; }
 .cat-grade { font-family: var(--font-head); font-size: var(--text-30); font-weight: 700; line-height: 1; }
 .cat-name { font-weight: 600; font-size: var(--text-17); line-height: 1.3; }
 .cat-bar { height: 6px; border-radius: var(--radius-pill); background: var(--track); overflow: hidden; }
@@ -296,8 +297,8 @@ details.tech code { overflow-wrap: anywhere; }
 .op-site code { overflow-wrap: anywhere; }
 .op-leads { min-width: 640px; }
 .actions { flex-wrap: nowrap; }
-.actions-cell .actions { display: grid; grid-template-columns: auto 44px auto; gap: var(--space-8); align-items: center; justify-items: start; }
-.action-slot { display: block; width: 44px; }
+.actions-cell .actions { display: grid; grid-template-columns: auto 48px auto; gap: var(--space-8); align-items: center; justify-items: start; }
+.action-slot { display: block; width: 48px; }
 .op-table td.actions-cell { padding: var(--space-8) var(--space-16); }
 .op-link { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .nowrap { white-space: nowrap; }
@@ -308,18 +309,20 @@ details.tech code { overflow-wrap: anywhere; }
 .signin-card { padding: var(--space-24); display: flex; flex-direction: column; gap: var(--space-16); border-radius: var(--radius-16); }
 .inline-code { background: var(--subtle); border-radius: var(--radius-10); padding: var(--space-4) var(--space-8); }
 
-/* Six category cards on one row from 1000 px (PRD-05 requirement 3; DS-4: they wrapped 5 + 1) */
-@media (min-width: 1000px) {
+/* Six category cards on one row from 1200 px (PRD-05 requirement 3 asked for 1000; at 1000-1199 "Actionability" and
+   its grade do not fit a sixth of the row, D-158); below that the auto-fit grid of Main.dc.html */
+@media (min-width: 1200px) {
   .categories { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 /* Phone (390 px artboards) */
 @media (max-width: 640px) {
   /* one 68 px row as on Phone.dc.html (PRD-05 requirement 4, DS-5): 24 px mark, no "/ Crawlspace" trail, a compact action */
-  .site-header-inner { padding: var(--space-12) var(--space-16); flex-wrap: nowrap; gap: var(--space-8); }
+  /* may still wrap below about 360 px or at large text sizes, rather than overlap (review must-fix, D-158) */
+  .site-header-inner { padding: var(--space-12) var(--space-16); gap: var(--space-8); }
   .brand { gap: var(--space-8); min-width: 0; }
   .brand svg { width: 24px; height: 24px; flex: none; }
-  .brand-name { font-size: var(--text-17); white-space: nowrap; }
+  .brand-name { font-size: var(--text-17); }
   .brand-trail { display: none; }
   .site-header .btn { flex: none; padding: 0 var(--space-12); font-size: var(--text-15); }
   .page, .page.narrow, .page.progress-page { padding: var(--space-20) var(--space-16) var(--space-40); gap: var(--space-24); }
@@ -368,5 +371,5 @@ details.tech code { overflow-wrap: anywhere; }
   .op-table td, .op-table td.actions-cell { padding: 0; border: 0; }
   .op-table td + td { margin-top: var(--space-4); }
   .op-table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: var(--text-13); }
-  .op-table td.actions-cell::before { display: none; }
+  .op-table td.actions-cell::before, .op-table td[data-label]:empty::before { display: none; }
 }

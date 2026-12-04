@@ -1,6 +1,6 @@
 # PRD-05 — Visual and accessibility polish
 
-Status: **Proposed** (2026-11-20). Source: `docs/REVIEW-2026-11-20.md` ranks 21, 25, 26, 29, 30, 31. Owner
+Status: **Built** (2026-12-04, scheduled run, branch `prd-05/visual-a11y-polish`; Shane's answers D-149, choices D-150 to D-158). All 10 requirements built. Left out or narrowed: SVG glyphs only in the status and readiness pills, not callouts or operator pills (D-152); requirement 9 done without a screen-reader check (D-154); the browser tests were not run against main (D-157). Proposed (2026-11-20). Source: `docs/REVIEW-2026-11-20.md` ranks 21, 25, 26, 29, 30, 31. Owner
 Decision 5b: the operator page is not in this demo, so rank 21 stays should-fix. Presentation only: scores, checks,
 D-34 bands, schema and JSON contracts unchanged. Design source: `docs/design/` (D-48, D-54).
 

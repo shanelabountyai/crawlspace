@@ -67,6 +67,9 @@ test("acceptance 1: operator scans table - every row's actions inside the viewpo
     const xs = await rows.getByRole("button", { name: /^Rerun / }).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     expect(new Set(xs).size, `${width} px Rerun x: ${xs.join(", ")}`).toBe(1);
   }
+  // review should-fix (D-158): a screen reader hears the category name with each letter
+  const grades = page.getByTestId("operator-scans").locator("td.grades").first();
+  for (const name of ["Access", "Readable without JS", "Structured data", "Machine guidance", "Actionability", "Speed"]) await expect(grades).toContainText(name);
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -84,7 +87,7 @@ test("acceptance 3: the partial glyph is at least as wide as the pass glyph", as
     const b = await box(tone!);
     expect(b.width, tone!).toBeGreaterThanOrEqual(pass.width);
   }
-  expect(glyphs.length).toBeGreaterThanOrEqual(2);
+  expect(glyphs).toContain("partial"); // walled-shop has partial results (fixtures/sites/walled-shop/expected.json)
 });
 
 test("acceptance 4: six category cards on one row at 1280", async ({ page }) => {
@@ -93,6 +96,19 @@ test("acceptance 4: six category cards on one row at 1280", async ({ page }) => 
   const tops = await page.locator(".categories > .cat").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(tops.length).toBe(6);
   expect(new Set(tops).size).toBe(1);
+  // review should-fix (D-158): from the 1200 px breakpoint up, every grade stays inside its card
+  for (const width of [1200, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const out = await page.locator(".categories > .cat").evaluateAll((els) =>
+      els.filter((c) => {
+        const g = c.querySelector(".cat-grade")!.getBoundingClientRect();
+        const r = c.getBoundingClientRect();
+        return g.right > r.right - 1 || c.scrollWidth > c.clientWidth;
+      }).map((c) => c.getAttribute("data-testid")),
+    );
+    expect(out, `${width} px`).toEqual([]);
+    expect(new Set(await page.locator(".categories > .cat").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))).size, `${width} px`).toBe(1);
+  }
 });
 
 // Phone.dc.html header: 12 px padding, a 44 px target, 12 px padding and a 1 px bottom border = 69 px (the PRD's "68 px row" without the border)
@@ -119,6 +135,20 @@ test("acceptance 5: the phone header is one row no taller than the artboard's, o
   const b = (await page.getByRole("button", { name: "Scan my site" }).boundingBox())!;
   const row = (await page.getByRole("button", { name: "Scan my site" }).locator("xpath=..").boundingBox())!;
   expect(Math.round(b.width)).toBe(Math.round(row.width));
+  // review must-fix (D-158): at 320 px the header may wrap, but the brand text never runs under the action
+  await page.setViewportSize({ width: 320, height: 800 });
+  await walledReport(page);
+  const clash = await page.getByTestId("brand-header").evaluate((h) => {
+    const name = h.querySelector(".brand-name")!;
+    const r = document.createRange();
+    r.selectNodeContents(name);
+    const text = r.getBoundingClientRect();
+    const box = name.getBoundingClientRect();
+    const btn = h.querySelector(".btn")!.getBoundingClientRect();
+    const overlap = text.right > btn.left && text.left < btn.right && text.bottom > btn.top && text.top < btn.bottom;
+    return { overlap, clipped: text.width > box.width + 1 };
+  });
+  expect(clash).toEqual({ overlap: false, clipped: false });
 });
 
 test("acceptance 6: the PDF panel's heading does not move when the gate shows an error", async ({ page }) => {
