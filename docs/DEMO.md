@@ -24,10 +24,15 @@ Which commit Render serves is not recorded in the repo; Shane deploys by hand (a
 3. **You:** the example report. Once the saved scan of eventoolkit.labintelligence.co (D-166) is committed (`examples/README.md`) and
    deployed, the home page shows "See an example report" (`/example`): a fallback if the live scan is slow. Until
    then the link is not shown. **Committed in PR #25; live after the next deploy.**
-4. **You:** Crawlspace's own score (PRD-06 requirement 6). Scan `crawlspace.onrender.com` on the live site after the
-   PRD-06 deploy and write the score here as **verified live** with the date. **Waits for the PRD-07 deploy** (D-167, D-169): the root `https://crawlspace.onrender.com/` answers 404, so since PRD-07 the scan treats `/agent-readiness/` as the home page and says so in a note. Scan `https://crawlspace.onrender.com/agent-readiness` after the deploy. Expect A1 partial: robots.txt is read at the host root, where the app serves none. Until that deploy, concede this if asked. Its robots.txt,
-   sitemap.xml and llms.txt are served by the app since PRD-06 (text: `src/lib/dogfood.ts`, a proposal you edit; the
-   sitemap needs `CRAWLSPACE_PUBLIC_ORIGIN`, `docs/DEPLOY.md`).
+4. **Crawlspace's own score: 75.6 / 100**, checked 2026-12-05 against the live site
+   (`https://crawlspace.onrender.com/agent-readiness`, scanned by the CLI on main at 47fd995, PRD-07 code). The
+   root `https://crawlspace.onrender.com/` answers 404, so the scan treats `/agent-readiness/` as the home page and
+   says so in a note (D-167, D-169). Categories: Access 83.3, Readable without JS 100, Structured data 0, Machine
+   guidance 33.3, Actionability 100, Speed 100. What it misses, so concede it before you're asked: A1 partial
+   (robots.txt is read at the host root, where the app serves none), C1 and C4 fail (no JSON-LD, no Organization
+   data) and D2 fails (no OpenGraph tags). **You:** after the PRD-07 deploy, run the same scan in the live UI and
+   confirm the score matches. Its robots.txt, sitemap.xml and llms.txt are served by the app since PRD-06 (text:
+   `src/lib/dogfood.ts`, a proposal you edit; the sitemap needs `CRAWLSPACE_PUBLIC_ORIGIN`, `docs/DEPLOY.md`).
 
 ## The walk-through
 
