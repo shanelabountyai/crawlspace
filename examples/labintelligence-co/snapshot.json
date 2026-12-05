@@ -1,0 +1,28 @@
+{
+  "url": "https://www.labintelligence.co/",
+  "fetchedAt": "2026-12-05T05:26:04.188Z",
+  "siteTypeOverride": null,
+  "robots": {
+    "status": 200,
+    "file": "robots.txt"
+  },
+  "sitemap": {
+    "status": 200,
+    "file": "sitemap.xml"
+  },
+  "llms": {
+    "status": 200,
+    "file": "llms.txt"
+  },
+  "pages": [
+    {
+      "id": "home",
+      "url": "https://www.labintelligence.co/",
+      "kind": "home",
+      "status": 200,
+      "ttfbMs": 168,
+      "raw": "pages/home.raw.html",
+      "rendered": "pages/home.rendered.html"
+    }
+  ]
+}

@@ -1,5 +1,23 @@
 # Crawlspace — next
 
+## Example scan saved (local session, 2026-12-04, branch `example/labintelligence-co`)
+
+PRD-06 hand step 2, run on Shane's machine. The PR waits for Shane (local, not a scheduled run). Nothing deployed.
+
+- `npm run scan labintelligence.co -- --save examples/labintelligence-co`: exit 0, **100 / 100** (A, B, C, D and F
+  at 100; E not applicable; site type `other`; 1 page, 9 requests). Folder is 48 KB.
+- Checked on a production build (`npm run build`, `npm start`): `/example` 200 with the saved-example banner and
+  "Nothing to fix"; the home page shows "See an example report".
+- **Gate:** lint 0, typecheck 0, `npm test` 816 passed + 1 skipped (Linux-only, `render-env.test.ts`) = 817, build 0.
+  e2e not run locally (the harness uses a fixture shop, not this folder); CI decides.
+- **Open for Shane:** a 100 / 100 example has an empty fix list, which may undersell the tool as a demo. Keep it, or
+  pick a different site you own.
+- PR #22 (decision import) had a conflict with main after PRD-05/06; resolved by merging main (no force-push). Still
+  waits for Shane.
+
+**Your hand steps:** review and merge this PR and #22; then PRD-06 steps 4 and 5 below (`CRAWLSPACE_PUBLIC_ORIGIN`,
+manual deploy, Crawlspace's own live score into `docs/DEMO.md`).
+
 ## PRD-06: demo script and dogfood example (scheduled run, 2026-12-04, branch `prd-06/demo-dogfood`)
 
 Second PR of the run, cut from main 6305762 after PRD-05 was merged (PR #23, merge commit 6305762; `check` and

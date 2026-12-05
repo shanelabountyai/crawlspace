@@ -1,0 +1,17 @@
+# Lab Intelligence
+
+> Lab Intelligence helps marketing and operations leaders get AI to stick by fixing the stack, process and ownership it lands on. It is led by Shane LaBounty, a marketing operations and martech leader, CPMAI v7 certified.
+
+## Pages
+
+- [Home](https://www.labintelligence.co/): what Lab Intelligence does and who it is for
+- [Services](https://www.labintelligence.co/services): AI use-case audits, readiness sprints, advisory, and martech and content operations projects
+- [Work](https://www.labintelligence.co/work): sample AI and operations builds with write-ups for marketing leaders
+- [Tools](https://www.labintelligence.co/tools): free, short self-assessments for leaders running AI pilots
+- [About](https://www.labintelligence.co/about): Shane LaBounty's background
+- [Contact](https://www.labintelligence.co/contact): email Shane or book a 30-minute call
+
+## Contact
+
+- Email: shane@labintelligence.co
+- [Book a 30-minute call](https://meetings-na2.hubspot.com/shane-labounty)

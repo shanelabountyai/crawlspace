@@ -13,6 +13,6 @@ llms.txt, `snapshot.json`). The app scores it on read with the same checks as ev
 model call), so the page changes only when the files or the checks change. Commit the folder and deploy; the home
 page shows "See an example report" once `snapshot.json` is there.
 
-**Status (2026-12-04): not saved yet.** The scheduled run could not reach labintelligence.co from its sandbox (DNS
-lookup refused), so the example is your hand step. Until it is committed and deployed, the link stays hidden; the
-e2e harness always uses a fixture shop in its place.
+**Status (2026-12-04): saved.** Scanned from Shane's machine on 2026-12-04 (snapshot time 2026-12-05 05:26 UTC):
+https://www.labintelligence.co/ scored 100 / 100 (five categories at 100, Actionability not applicable, site type
+`other`), so the example shows "Nothing to fix". It goes live with the next manual deploy.
