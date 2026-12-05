@@ -25,7 +25,7 @@ Which commit Render serves is not recorded in the repo; Shane deploys by hand (a
    deployed, the home page shows "See an example report" (`/example`): a fallback if the live scan is slow. Until
    then the link is not shown. **Committed in PR #25; live after the next deploy.**
 4. **You:** Crawlspace's own score (PRD-06 requirement 6). Scan `crawlspace.onrender.com` on the live site after the
-   PRD-06 deploy and write the score here as **verified live** with the date. **Blocked until PRD-07** (D-167): every scan starts at the host root, and Crawlspace lives under `/agent-readiness`, so `crawlspace.onrender.com/` answers 404 and the scan stops. Until PRD-07 is built, concede this if asked. Its robots.txt,
+   PRD-06 deploy and write the score here as **verified live** with the date. **Blocked until PRD-07** (D-167): every scan starts at the host root, and Crawlspace lives under `/agent-readiness`, so `https://crawlspace.onrender.com/` answers 404 and the scan stops. Until PRD-07 is built, concede this if asked. Its robots.txt,
    sitemap.xml and llms.txt are served by the app since PRD-06 (text: `src/lib/dogfood.ts`, a proposal you edit; the
    sitemap needs `CRAWLSPACE_PUBLIC_ORIGIN`, `docs/DEPLOY.md`).
 
