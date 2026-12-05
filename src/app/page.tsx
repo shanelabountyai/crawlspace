@@ -1,4 +1,6 @@
-import { urlErrorText } from "@/lib/report/words";
+import Link from "next/link";
+import { EXAMPLE_TEXT, urlErrorText } from "@/lib/report/words";
+import { exampleOrNull } from "@/server/example";
 import { BrandHeader } from "./components/BrandBar";
 import { ScanForm } from "./components/ScanForm";
 
@@ -6,6 +8,8 @@ import { ScanForm } from "./components/ScanForm";
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const error = urlErrorText(typeof sp.error === "string" ? sp.error : null); // no-JS form post refused (D-61)
+  // Only when a saved example exists (PRD-06 requirement 5): the link never promises a report that is not there
+  const example = await exampleOrNull();
   return (
     <>
       <BrandHeader />
@@ -15,6 +19,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <p className="lede">Paste your website. Usually in under a minute you&apos;ll get a score out of 100, a grade for each of six areas and a ranked list of fixes. Free, no account.</p>
         </div>
         <ScanForm initialError={error} />
+        {example ? (
+          <p className="meta example-link">
+            <Link href="/example" data-testid="example-link">
+              {EXAMPLE_TEXT.homeLink}
+            </Link>{" "}
+            {EXAMPLE_TEXT.homeHint(example.host)}
+          </p>
+        ) : null}
         <div className="info-grid">
           <section className="card info-card" aria-labelledby="does-h">
             <h2 id="does-h">What the scan does</h2>

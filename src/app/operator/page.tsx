@@ -180,45 +180,26 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
             <p className="meta">No scans yet. Scans appear here as visitors submit them.</p>
           ) : (
             <div className="table-wrap">
-              <table className="data op-table" data-testid="operator-scans">
+              <table className="data op-table op-scans" data-testid="operator-scans">
                 <thead>
                   <tr>
                     <th scope="col">Created</th>
                     <th scope="col">Site</th>
+                    <th scope="col">Actions</th>
                     <th scope="col">Status</th>
                     <th scope="col">Score</th>
                     <th scope="col">Grades A–F</th>
                     <th scope="col">Leads</th>
-                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {scans.map((s) => (
                     <tr key={s.id} data-scan={s.id} data-status={s.status}>
-                      <td className="nowrap">{formatWhen(s.createdAt)}</td>
-                      <td>
+                      <td className="op-when" data-label="Created">{formatWhen(s.createdAt)}</td>
+                      <td data-label="Site" className="op-site">
                         <code>{s.url}</code>
                       </td>
-                      <td>
-                        {/* a robots.txt stop is the site's answer, not a failure of the scanner (PRD-04 requirement 5) */}
-                        <Pill s={s.status === "failed" && stopView(s.error).tone === "finding" ? { word: stopView(s.error).operator, glyph: "◐", tone: "partial" } : SCAN_STATUS[s.status]} />
-                        {s.dropped > 0 ? <span className="meta" data-testid="op-dropped"> {REPORT_TEXT.dropped(s.dropped)}</span> : null}
-                        {s.expired ? <span className="meta"> report expired</span> : null}
-                      </td>
-                      <td className="nowrap">
-                        <strong>{s.status === "done" ? formatOutOf100(s.overall) : ""}</strong>
-                      </td>
-                      <td className="grades">
-                        {s.categories
-                          ? CATS.map((c) => (
-                              <span key={c} className="grade-item">
-                                <abbr title={CATEGORIES[c]}>{CATEGORIES[c].split(" ")[0]}</abbr> <strong>{letterFor(s.categories![c] ?? null)}</strong>
-                              </span>
-                            ))
-                          : ""}
-                      </td>
-                      <td data-testid="lead-count">{s.leadCount}</td>
-                      <td className="actions-cell">
+                      <td className="actions-cell" data-label="Actions">
                         <div className="actions">
                           <Link href={`/scans/${s.id}`} aria-label={`Report for ${s.url}, ${formatWhen(s.createdAt)}`}>
                             Report
@@ -227,7 +208,10 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
                             <a href={withBasePath(`/api/operator/scans/${s.id}/pdf`)} download aria-label={`PDF for ${s.url}, ${formatWhen(s.createdAt)}`}>
                               PDF
                             </a>
-                          ) : null}
+                          ) : (
+                            // keeps Rerun in the same place on every row (PRD-05 requirement 1; review 2026-11-20, UX-7)
+                            <span className="action-slot" aria-hidden="true" />
+                          )}
                           <form method="post" action={withBasePath(`/api/operator/scans/${s.id}/rerun`)}>
                             <button type="submit" className="btn btn-secondary" aria-label={`Rerun ${s.url}, ${formatWhen(s.createdAt)}`}>
                               Rerun
@@ -235,6 +219,28 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
                           </form>
                         </div>
                       </td>
+                      <td data-label="Status">
+                        {/* a robots.txt stop is the site's answer, not a failure of the scanner (PRD-04 requirement 5) */}
+                        <Pill s={s.status === "failed" && stopView(s.error).tone === "finding" ? { word: stopView(s.error).operator, glyph: "◐", tone: "partial" } : SCAN_STATUS[s.status]} />
+                        {s.dropped > 0 ? <span className="meta" data-testid="op-dropped"> {REPORT_TEXT.dropped(s.dropped)}</span> : null}
+                        {s.expired ? <span className="meta"> report expired</span> : null}
+                      </td>
+                      <td className="nowrap" data-label="Score">
+                        <strong>{s.status === "done" ? formatOutOf100(s.overall) : ""}</strong>
+                      </td>
+                      {/* compact: category key and letter, the name in the abbr's title (PRD-05 requirement 1; DS-1) */}
+                      <td className="grades" data-label="Grades">
+                        {s.categories
+                          ? CATS.map((c) => (
+                              <span key={c} className="grade-item">
+                                <abbr title={CATEGORIES[c]}>{c}</abbr>
+                                {/* the name for screen readers: an abbr title is not read reliably (review should-fix, D-158) */}
+                                <span className="sr-only"> {CATEGORIES[c]}</span> <strong>{letterFor(s.categories![c] ?? null)}</strong>
+                              </span>
+                            ))
+                          : ""}
+                      </td>
+                      <td data-testid="lead-count" data-label="Leads">{s.leadCount}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -251,7 +257,7 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
             <p className="meta">No emails yet.</p>
           ) : (
             <div className="table-wrap">
-              <table className="data op-table" data-testid="operator-leads">
+              <table className="data op-table op-leads" data-testid="operator-leads">
                 <thead>
                   <tr>
                     <th scope="col">When</th>
@@ -263,12 +269,15 @@ export default async function OperatorPage({ searchParams }: { searchParams: Pro
                 <tbody>
                   {leads.map((l) => (
                     <tr key={l.id}>
-                      <td className="nowrap">{formatWhen(l.createdAt)}</td>
-                      <td>{l.email}</td>
-                      <td>
-                        <Link href={`/scans/${l.scanId}`}>{l.scanUrl}</Link>
+                      <td className="nowrap" data-label="When">{formatWhen(l.createdAt)}</td>
+                      <td data-label="Email">{l.email}</td>
+                      <td data-label="Scan">
+                        {/* 44 px target; named with the email and time, since many rows can show the same site (A11Y-5) */}
+                        <Link href={`/scans/${l.scanId}`} className="op-link" aria-label={`${l.scanUrl}, report for ${l.email}, ${formatWhen(l.createdAt)}`}>
+                          {l.scanUrl}
+                        </Link>
                       </td>
-                      <td>
+                      <td data-label="HubSpot">
                         <Pill s={HUBSPOT[l.hubspotStatus] ?? HUBSPOT.off} />
                         {l.hubspotError ? <span className="meta"> {l.hubspotError}</span> : null}
                       </td>

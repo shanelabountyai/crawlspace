@@ -65,7 +65,7 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
       <p className="sr-only" role="status" aria-live="polite" data-testid="scan-announce">
         {announce}
       </p>
-      <main id="main" className="page" data-testid="scan-status" data-status={scan.status}>
+      <main id="main" className={view.screen === "progress" ? "page progress-page" : "page"} data-testid="scan-status" data-status={scan.status}>
         {view.screen === "progress" && (scan.status === "queued" || scan.status === "running") ? (
           <ScanProgress id={scan.id} status={scan.status} host={hostOf(scan.url)} giveUpInMs={view.giveUpInMs} />
         ) : null}

@@ -3,6 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { PROGRESS_TEXT } from "@/lib/report/words";
+
+/**
+ * Without JavaScript the progress page reloads itself every this many seconds (PRD-05 requirement 10, Shane
+ * 2026-12-03: 10-15 s; D-60 had 3 s, amended by D-150). A "Check again" link reloads it at once.
+ */
+export const NO_JS_REFRESH_SECONDS = 12;
 
 /**
  * Scan progress (Progress.dc.html, ScanOutcomes.dc.html). Polls the scan until it is done or failed, then re-renders
@@ -41,15 +48,24 @@ export function ScanProgress({ id, status, host, giveUpInMs }: { id: string; sta
   const queued = status === "queued";
   return (
     <section className="stack" aria-labelledby="progress-h" data-testid="scan-progress">
-      {/* Without JS the page reloads itself every 3 s, so "updates by itself" stays true (D-60). */}
+      {/* Without JS the page reloads itself every 12 s, so "updates by itself" stays true, and says so with a link to
+          check now (D-60 as amended by D-150; W3C F41 / WCAG 2.2.1: 3 s gave no time to read the page). */}
       <noscript>
-        <meta httpEquiv="refresh" content="3" />
+        <meta httpEquiv="refresh" content={String(NO_JS_REFRESH_SECONDS)} />
+        <p className="meta noscript-refresh">
+          {PROGRESS_TEXT.noScriptRefresh(NO_JS_REFRESH_SECONDS)}{" "}
+          <a className="btn btn-secondary" href={withBasePath(`/scans/${id}`)} data-testid="check-again">
+            {PROGRESS_TEXT.checkAgain}
+          </a>
+        </p>
       </noscript>
       <p className="eyebrow">Scanning {host}</p>
       <h1 id="progress-h" className="title">
         {queued ? "Waiting for the scanner" : "Reading your site"}
       </h1>
-      <div role="status" aria-live="polite" className="stack-sm">
+      {/* Not a live region: the page-level "scan-announce" region already announces each change, and two regions
+          read the same change twice (PRD-05 requirement 9; review 2026-11-20, A11Y-4) */}
+      <div className="stack-sm">
         <p className="body-2">
           {queued
             ? "One scan runs at a time. Yours starts as soon as the one ahead finishes; this page updates by itself."

@@ -3,7 +3,8 @@ import { CATEGORIES, type Category } from "../checks/types";
 import type { FixList } from "../fixlist/types";
 import type { Scorecard } from "../scan";
 import { BRAND } from "./brand";
-import { formatOutOf100, formatScore, gradeTone, letterFor, type Tone } from "./grade";
+import { formatScore, gradeTone, letterFor, type Tone } from "./grade";
+import { LIGHT_TOKENS } from "./tokens";
 import { enteredDeepPath, FIX_SOURCE_TEXT, formatWhen, REPORT_TEXT, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "./words";
 
 /**
@@ -27,23 +28,24 @@ const BAND_H = 44; // dark header band (PdfReport.dc.html)
 const TOP = PAGE_H - BAND_H - 22; // below the running header
 const BOTTOM = MARGIN + 34; // above the footer
 
-/** Design tokens (docs/design/Tokens.dc.html, light): ink, muted, line, accent and the status colours. */
+/** Design tokens (docs/design/Tokens.dc.html, light), the same values as globals.css (PRD-05 requirement 6). */
 const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
-const INK = hex("#16181D");
-const INK_2 = hex("#3E434D");
-const MUTED = hex("#565B66");
-const LINE = hex("#D9D9D2");
-const ACCENT = hex("#0F5E63");
-const BAND = hex("#16181D");
-const BAND_ACCENT = hex("#7FD1CF");
-const BAND_MUTED = hex("#C9CBD1");
-const WHITE = hex("#FFFFFF");
+const INK = hex(LIGHT_TOKENS.ink);
+const INK_2 = hex(LIGHT_TOKENS.ink2);
+const MUTED = hex(LIGHT_TOKENS.muted);
+const LINE = hex(LIGHT_TOKENS.line);
+const BAND = hex(LIGHT_TOKENS.panel);
+const BAND_ACCENT = hex(LIGHT_TOKENS.panelAction);
+const BAND_MUTED = hex(LIGHT_TOKENS.panelMuted);
+const WHITE = hex(LIGHT_TOKENS.surface);
 const TONES: Record<Tone, ReturnType<typeof rgb>> = {
-  good: hex("#1D4F91"),
-  mid: hex("#6B4100"),
-  bad: hex("#9A2E0B"),
-  na: hex("#565B66"),
+  good: hex(LIGHT_TOKENS.passFg),
+  mid: hex(LIGHT_TOKENS.partialFg),
+  bad: hex(LIGHT_TOKENS.failFg),
+  na: hex(LIGHT_TOKENS.naFg),
 };
+/** "65.1 / 100", as the web page writes it (PRD-05 requirement 6; review 2026-11-20, DS-9). */
+const outOf100 = (score: number | null) => (formatScore(score) === "n/a" ? "n/a" : `${formatScore(score)} / 100`);
 const READINESS: Record<Tone, string> = { good: "Ready", mid: "Partly ready", bad: "Not ready", na: "Nothing to score" };
 const STATUS_TEXT = { pass: "Pass", partial: "Partial", fail: "Fail", "not-applicable": "N/A" } as const;
 const STATUS_TONE = { pass: "good", partial: "mid", fail: "bad", "not-applicable": "na" } as const;
@@ -138,14 +140,38 @@ class Writer {
     this.y -= opts.gap ?? 2;
   }
 
+  /** "Fix: text" with the label in bold and the text regular, wrapped as one paragraph (PRD-05 requirement 6). */
+  labelled(label: string, text: string, opts: { size?: number; indent?: number; gap?: number } = {}) {
+    const size = opts.size ?? 10;
+    const indent = opts.indent ?? 0;
+    const lh = size * 1.35;
+    // wrap with the regular font, leaving room for the bold label being a little wider than the regular one
+    const extra = this.bold.widthOfTextAtSize(label, size) - this.font.widthOfTextAtSize(label, size);
+    wrapText(`${label} ${text}`, this.font, size, CONTENT_W - indent - Math.max(0, extra)).forEach((line, i) => {
+      this.ensure(lh);
+      this.y -= lh;
+      const x = MARGIN + indent;
+      if (i === 0 && line.startsWith(label)) {
+        this.page.drawText(label, { x, y: this.y, size, font: this.bold, color: INK });
+        const rest = line.slice(label.length);
+        if (rest) this.page.drawText(rest, { x: x + this.bold.widthOfTextAtSize(label, size), y: this.y, size, font: this.font, color: INK });
+      } else {
+        this.page.drawText(line, { x, y: this.y, size, font: this.font, color: INK });
+      }
+    });
+    this.y -= opts.gap ?? 2;
+  }
+
   heading(text: string) {
     this.ensure(40);
     this.y -= 14;
-    this.text(text, { size: 15, bold: true, color: ACCENT, gap: 6 });
+    this.text(text, { size: 15, bold: true, color: INK, gap: 6 }); // the web's section headings are ink, not accent
   }
 
+  /** A divider between checks; none at the top of a page, where it would only separate the page header (DS-9). */
   rule() {
     this.ensure(10);
+    if (this.y >= TOP) return;
     this.y -= 4;
     this.page.drawLine({ start: { x: MARGIN, y: this.y }, end: { x: PAGE_W - MARGIN, y: this.y }, thickness: 0.5, color: LINE });
     this.y -= 6;
@@ -206,7 +232,7 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
   w.y -= 12;
   w.text("AGENT-READINESS SCORE", { size: 8.5, bold: true, color: MUTED, gap: 0, indent: 14 });
   const tone = gradeTone(letterFor(card.overall));
-  w.text(formatOutOf100(card.overall), { size: 30, bold: true, color: INK, gap: 2, indent: 14 });
+  w.text(outOf100(card.overall), { size: 30, bold: true, color: INK, gap: 2, indent: 14 });
   w.text(READINESS[tone], { size: 11, bold: true, color: TONES[tone], gap: 10, indent: 14 });
   // Category grades in a two-column grid inside the box, right of the score
   const cats = Object.keys(CATEGORIES) as Category[];
@@ -219,7 +245,7 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
     const y = boxTop - 26 - Math.floor(i / 2) * 20;
     w.page.drawText(letter, { x, y, size: 11, font: w.bold, color: TONES[gradeTone(letter)] });
     w.page.drawText(pdfSafe(CATEGORIES[k]), { x: x + 24, y, size: 9, font: w.font, color: INK });
-    const s = score === null ? "n/a" : `${formatScore(score)}/100`;
+    const s = outOf100(score);
     w.page.drawText(s, { x: x + 24, y: y - 9, size: 7.5, font: w.font, color: MUTED });
   });
   w.y = Math.min(w.y, boxTop - 26 - 2 * 20 - 16);
@@ -238,7 +264,7 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
       w.ensure(50);
       w.text(`${i + 1}. ${f.title}  [${f.checkId}]`, { size: 11, bold: true, gap: 2 });
       w.text(f.why, { indent: 14, color: INK_2 });
-      w.text(`Fix: ${f.how}`, { indent: 14 });
+      w.labelled("Fix:", f.how, { indent: 14 });
       if (f.evidenceUrls.length) w.text(`Evidence: ${f.evidenceUrls.join(", ")}`, { indent: 14, size: 8, color: MUTED });
       w.y -= 6;
     });

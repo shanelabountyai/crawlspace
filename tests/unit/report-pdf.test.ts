@@ -4,7 +4,12 @@ import { CATEGORIES, type Category } from "@/lib/checks/types";
 import { fixtureAgents, fixtureSnapshot } from "@/lib/fixtures";
 import { generateFixList } from "@/lib/fixlist";
 import { BRAND } from "@/lib/report/brand";
-import { formatOutOf100, letterFor } from "@/lib/report/grade";
+import { formatScore, letterFor } from "@/lib/report/grade";
+import { LIGHT_TOKENS } from "@/lib/report/tokens";
+import { REPORT_TEXT } from "@/lib/report/words";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { inflateSync } from "node:zlib";
 import { pdfFileName, pdfSafe, renderReportPdf, wrapText, type PdfReportInput } from "@/lib/report/pdf";
 import { scanSnapshot } from "@/lib/scan";
 import { pdfPageTexts, pdfText } from "../helpers/pdf-text";
@@ -26,7 +31,8 @@ describe("PDF export (D-37)", () => {
     expect(pages.length).toBe(doc.getPageCount());
     const text = pdfText(bytes);
     expect(text).toContain(inp.finalUrl);
-    expect(text).toContain(formatOutOf100(inp.scorecard.overall));
+    // PRD-05 requirement 6: the score is written as on the web page, "65.1 / 100" (was formatOutOf100, "65.1/100")
+    expect(text).toContain(inp.scorecard.overall === null ? "n/a" : `${formatScore(inp.scorecard.overall)} / 100`);
     for (const k of Object.keys(CATEGORIES) as Category[]) {
       expect(text).toContain(CATEGORIES[k]);
       expect(text).toContain(letterFor(inp.scorecard.categories[k]));
@@ -138,5 +144,113 @@ describe("PDF export (D-37)", () => {
   it("names the file after the host and the scan day", () => {
     expect(pdfFileName("https://shop.example/products/1", "2026-11-18T10:00:00.000Z")).toBe("crawlspace-shop.example-2026-11-18.pdf");
     expect(pdfFileName("not a url", "?")).toBe("crawlspace-report-undated.pdf");
+  });
+});
+
+/** Text runs of each page: the text, its font (bold or not), its fill colour and its baseline. */
+function pdfRuns(bytes: Uint8Array): { text: string; bold: boolean; rgb: string; y: number }[][] {
+  const raw = Buffer.from(bytes).toString("latin1");
+  const pages: { text: string; bold: boolean; rgb: string; y: number }[][] = [];
+  for (const m of raw.matchAll(/stream\r?\n([\s\S]*?)endstream/g)) {
+    let data = Buffer.from(m[1]!, "latin1");
+    try {
+      data = inflateSync(data);
+    } catch {
+      continue;
+    }
+    const s = data.toString("latin1");
+    if (!/\bBT\b/.test(s)) continue;
+    const runs: { text: string; bold: boolean; rgb: string; y: number }[] = [];
+    for (const b of s.matchAll(/BT([\s\S]*?)ET/g)) {
+      const body = b[1]!;
+      const rgb = /([\d.]+ [\d.]+ [\d.]+) rg/.exec(body)?.[1] ?? "";
+      const font = /\/(\S+) [\d.]+ Tf/.exec(body)?.[1] ?? "";
+      const y = Number(/1 0 0 1 [\d.]+ ([\d.]+) Tm/.exec(body)?.[1] ?? NaN);
+      const text = [...body.matchAll(/<([0-9A-Fa-f]*)>\s*Tj/g)].map((t) => Buffer.from(t[1]!, "hex").toString("latin1")).join("");
+      runs.push({ text, bold: /Bold/.test(font), rgb, y });
+    }
+    pages.push(runs);
+  }
+  return pages;
+}
+
+/** y of every line drawn with `x y m x y l` on each page. */
+function pdfLineYs(bytes: Uint8Array): number[][] {
+  const raw = Buffer.from(bytes).toString("latin1");
+  const out: number[][] = [];
+  for (const m of raw.matchAll(/stream\r?\n([\s\S]*?)endstream/g)) {
+    let data: Buffer;
+    try {
+      data = inflateSync(Buffer.from(m[1]!, "latin1"));
+    } catch {
+      continue;
+    }
+    const s = data.toString("latin1");
+    if (!/\bBT\b/.test(s)) continue;
+    out.push([...s.matchAll(/[\d.]+ ([\d.]+) m\s+[\d.]+ ([\d.]+) l/g)].filter((l) => l[1] === l[2]).map((l) => Number(l[1])));
+  }
+  return out;
+}
+
+const rgbOf = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).join(" ");
+
+describe("PDF polish (PRD-05 requirement 6; review 2026-11-20, DS-9)", () => {
+  it("no page after the first starts with a divider line above its first text", async () => {
+    const inp = await input("js-only-shop");
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...inp.scorecard.checks[i % inp.scorecard.checks.length]!, id: `${inp.scorecard.checks[i % inp.scorecard.checks.length]!.id}` }));
+    for (const card of [inp.scorecard, { ...inp.scorecard, checks: [...inp.scorecard.checks, ...many] }]) {
+      const bytes = await renderReportPdf({ ...inp, scorecard: card });
+      const runs = pdfRuns(bytes);
+      const lines = pdfLineYs(bytes);
+      expect(runs.length).toBeGreaterThan(1);
+      runs.forEach((page, i) => {
+        if (i === 0) return;
+        const body = page.filter((r) => r.y < 780 && r.y > 100);
+        const firstText = Math.max(...body.map((r) => r.y));
+        const above = lines[i]!.filter((y) => y > firstText && y < 790);
+        expect(above, `page ${i + 1}`).toEqual([]);
+      });
+    }
+  });
+
+  it('"Fix:" is bold and the how-to text after it is not', async () => {
+    const inp = await input("js-only-shop");
+    const bytes = await renderReportPdf(inp);
+    const runs = pdfRuns(bytes).flat();
+    const fix = runs.filter((r) => r.text === "Fix:");
+    expect(fix.length).toBe(inp.fixList.items.length);
+    for (const r of fix) expect(r.bold).toBe(true);
+    const next = runs[runs.indexOf(fix[0]!) + 1]!;
+    expect(next.bold).toBe(false);
+    expect(next.y).toBe(fix[0]!.y);
+    expect(pdfSafe(inp.fixList.items[0]!.how)).toContain(next.text.trim().split(" ")[0]!);
+  });
+
+  it('scores are written as on the web page: "59.4 / 100", never "59.4/100"', async () => {
+    const inp = await input("js-only-shop");
+    const text = pdfText(await renderReportPdf(inp));
+    expect(text).toContain(`${formatScore(inp.scorecard.overall)} / 100`);
+    expect(text).not.toMatch(/\d\/100/);
+  });
+
+  it("section headings use the ink token, as on the web page, and not the accent", async () => {
+    const inp = await input("js-only-shop");
+    const runs = pdfRuns(await renderReportPdf(inp)).flat();
+    for (const h of [REPORT_TEXT.fixesHeading, "Every check", "How this site was read"]) {
+      const r = runs.find((x) => x.text === h)!;
+      expect(r, h).toBeDefined();
+      expect(r.rgb, h).toBe(rgbOf(LIGHT_TOKENS.ink));
+    }
+    expect(runs.some((r) => r.rgb === rgbOf(LIGHT_TOKENS.accent))).toBe(false);
+  });
+
+  it("the PDF's colours are the light tokens of globals.css", () => {
+    const css = readFileSync(join(__dirname, "..", "..", "src/app/globals.css"), "utf8");
+    const rootBlock = /:root\s*\{([\s\S]*?)\n\}/.exec(css)![1]!;
+    for (const [name, hexValue] of Object.entries(LIGHT_TOKENS)) {
+      const cssName = `--${name.replace(/[A-Z0-9]/g, (c) => `-${c.toLowerCase()}`)}`;
+      const v = new RegExp(`${cssName}:\\s*(#[0-9a-fA-F]{6});`).exec(rootBlock)?.[1];
+      expect(v?.toLowerCase(), cssName).toBe(hexValue.toLowerCase());
+    }
   });
 });

@@ -1,5 +1,71 @@
 # Crawlspace — next
 
+## PRD-06: demo script and dogfood example (scheduled run, 2026-12-04, branch `prd-06/demo-dogfood`)
+
+Second PR of the run, cut from main 6305762 after PRD-05 was merged (PR #23, merge commit 6305762; `check` and
+`docker` green on its head 1e269d0). Whether this one was merged is in the PR. **Nothing was deployed**; no hosting
+setting, environment variable or secret was touched; the model and HubSpot were never called. **No schema change, no
+migration, no new dependency.** Your answers are D-159.
+
+- **The example scan did not run.** `npm run scan labintelligence.co -- --save examples/labintelligence-co` ended
+  with "refused: could not resolve labintelligence.co: getaddrinfo ENOTFOUND labintelligence.co" (the sandbox resolves
+  no outside names, D-160). No example is committed; the home link, `/example`, and the sitemap and llms.txt lines
+  stay hidden until `examples/labintelligence-co/snapshot.json` exists.
+- **Built:** `docs/DEMO.md` in six stops (D-162); `/robots.txt`, `/sitemap.xml`, `/llms.txt` served by the app (text a
+  proposal, D-163; absolute URLs need `CRAWLSPACE_PUBLIC_ORIGIN`, D-164); `/example` renders the saved scan from
+  `examples/` with no database row and no email gate, says it is a saved example, and the home page links to it when it
+  exists (D-161).
+- **No score, status, weight or band changed**; CS-01..CS-05 untouched; no existing test changed except additions.
+- **Independent review (D-165):** 2 must-fix, 5 should-fix, 8 nits; both must-fixes and the should-fixes fixed with
+  tests.
+- **Gate:** in the PR body (before = PRD-05's after: 788/788 unit, e2e 40/40, base-path 5/5).
+- **Not verified:** anything on the live site or Render; a real example of labintelligence.co; Crawlspace's own live
+  score; a real phone; a screen reader; Safari and Firefox; `scripts/check-migrations.sh` and the Docker image locally.
+
+**Your hand steps, in order:**
+
+1. You: read the wording list in the PR (example banner, home link, robots.txt and llms.txt text: proposals).
+2. You: on your machine, `npm run scan labintelligence.co -- --save examples/labintelligence-co`, look at the
+   result, commit the folder (a PR; CI must stay green).
+3. You: edit `src/lib/dogfood.ts` (robots.txt rules, llms.txt wording) if you want.
+4. You: on Render, set `CRAWLSPACE_PUBLIC_ORIGIN=https://assess.labintelligence.co` if you want a sitemap (D-164).
+5. You: start a manual Render deploy (it also ships PRD-05), open `/agent-readiness/example`, and scan
+   `crawlspace.onrender.com`; write that score into `docs/DEMO.md` as verified live (PRD-06 requirement 6).
+
+## PRD-05: visual and accessibility polish (scheduled run, 2026-12-04, branch `prd-05/visual-a11y-polish`)
+
+First of two PRs from the same run. **Merged** (PR #23, merge commit 6305762) under D-126 / D-148. Base `main`
+28600a3 (PR #21 merged; not moved during the build). Whether it was merged is in the PR. **Nothing was deployed**;
+no Render, Cloudflare or other hosting setting, environment variable or secret was touched; the model and HubSpot
+were never called. **No schema change, no migration, no new dependency.** Your answers are D-149.
+
+- **Built (all 10 requirements, D-150 to D-158):** operator tables with actions after Site, compact grades, stacked
+  rows at phone and 44 px lead links; status and readiness glyphs as inline SVG; six category cards on one row from
+  1200 px (the PRD said 1000; see D-158) with the name once; phone header on one 69 px row (it may wrap below about
+  360 px rather than overlap); the PDF panel aligned to the top; PDF without the stray divider, bold "Fix:",
+  "65.1 / 100", ink headings from the tokens; phone scan details as a column and a 760 px progress page; size,
+  radius and spacing tokens as CSS variables with font sizes in rem (D-151); one live region on the progress page;
+  no-JS refresh every 12 s with "Check again" (D-150, amends D-60).
+- **No score, status, weight or band changed:** no check, scoring or store code touched; CS-01..CS-05 untouched.
+- **Existing tests changed on purpose (2 lines):** `e2e/scan.spec.ts` readiness text no longer starts with a glyph
+  character (now checks the SVG); `tests/unit/report-pdf.test.ts` expects "x / 100" instead of "x/100".
+- **Independent review (D-158):** 1 must-fix (phone header overlap at 320 px), 4 should-fix, 8 nits; the must-fix
+  and the 4 should-fixes fixed with tests; the rest recorded in D-158.
+- **Gate before (main 28600a3):** lint 0, typecheck 0, `npm test` 766/766 (39 files), `check-migrations.sh` could not
+  run (binaries.prisma.sh 403, D-99), build 0, `npm run e2e` 31/31, base-path build 0, `npm run e2e:base-path` 4/4.
+- **Gate after (branch):** in the PR body (exact counts and CI per check).
+- **Not verified:** the live site and Render; a real phone; a screen reader (requirement 9 was done on a browser
+  test, D-154); Safari and Firefox; the browser tests against main (D-157); `scripts/check-migrations.sh` and the
+  Docker image locally (CI decides).
+
+**Your hand steps, in order:**
+
+1. You: read "Wording for Shane to review before deploying" in the PR (two new no-JS sentences, D-150).
+2. You: look at the before/after screenshots (`docs/screenshots/prd-05/`); D-151 lists every size that moved.
+3. You: start a manual deploy on Render when you want it live, then open a report at phone width and on a laptop.
+4. You, if you want them changed: 12 s (D-150), six columns from 1200 px (D-158), the hidden "/ Crawlspace" on
+   phones (D-156).
+
 ## PRD-04: report and fix-list copy (scheduled run, 2026-11-30, branch `prd-04/report-copy`)
 
 Second of two PRs from the same run. **PRD-03 was merged first** (PR #19, merge commit 4b49f89, `check` and `docker`

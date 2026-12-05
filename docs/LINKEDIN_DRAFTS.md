@@ -7,6 +7,10 @@ loud, and add the ones you keep to the Ledger yourself.
 Rules these drafts follow: Crawlspace is a sample build with no clients and no client results; no employer is named;
 no job-search language; every number comes from a file in this repo, named under each draft.
 
+Cross-references (PRD-06): the demo these drafts point to is `docs/DEMO.md` (six stops). The "See an example report"
+link on the home page opens a saved scan of labintelligence.co once Shane commits it (`examples/README.md`); until then
+do not mention an example report in a post.
+
 ## Draft 1 — "I let AI write the fix list, then built something to throw its answers out"
 
 Pillar: AI integration.

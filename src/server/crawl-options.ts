@@ -14,6 +14,8 @@ export interface InjectedScanDeps {
   /** The e2e harness runs many scans and PDF downloads from one address in a few minutes (PRD-03); production never sets these. */
   scanLimits?: ScanLimits;
   pdfLimits?: PdfLimits;
+  /** Folder of the example report (PRD-06); the harness points it at a fixture when examples/ has none. */
+  exampleDir?: string;
 }
 
 export function injectedDeps(): InjectedScanDeps | undefined {
