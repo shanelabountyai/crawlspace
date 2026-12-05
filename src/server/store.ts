@@ -18,6 +18,8 @@ export interface CrawlSummary {
   notes: string[];
   /** False when a page could not be rendered (PRD-02 requirement 6). Absent on reports stored before the flag existed. */
   rendered?: boolean;
+  /** Path-scoped scans only (PRD-07): the path scored as the home page and what the root answered. */
+  scope?: { path: string; rootStatus: number };
 }
 
 export interface ReportView {
@@ -51,6 +53,7 @@ export function summariseCrawl(report: CrawlReport): CrawlSummary {
     skipped: report.skipped.map((s) => ({ ...s })),
     notes: [...report.notes],
     rendered: report.rendered,
+    ...(report.scope ? { scope: { ...report.scope } } : {}),
   };
 }
 

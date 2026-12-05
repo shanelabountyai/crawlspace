@@ -22,6 +22,8 @@ export interface CrawlReport {
   notes: string[];
   /** False when any page could not be rendered or rendering was switched off; same value as `snapshot.rendered`. */
   rendered: boolean;
+  /** Set only for a path-scoped scan (PRD-07): the scope and what the root answered. Same scope as `snapshot.scope`. */
+  scope?: { path: string; rootStatus: number };
 }
 
 export interface CrawlResult {
@@ -51,6 +53,9 @@ export function normaliseStartUrl(input: string): string {
   return url.href;
 }
 
+/** Root statuses that mean "nothing lives here", so an entered path is scored as the home page instead (D-168 (1)). */
+const ROOT_GONE = new Set([404, 410]);
+
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -61,7 +66,9 @@ export async function crawlSite(input: string, opts: CrawlOptions = {}): Promise
   await assertAllowed(enteredUrl, opts.guard); // CS-03: refused before anything is sent
   // A site is scored from its home page: the crawl starts at the origin root whatever path, query or fragment was
   // entered (PRD-02 requirement 4; review 2026-11-20, UX-1; Decision 3b). The address as entered stays on the scan row.
-  const startUrl = `${new URL(enteredUrl).origin}/`;
+  // Only when the root answers 404 or 410 is the entered path tried as the home page (PRD-07, step 2 below).
+  const entered = new URL(enteredUrl);
+  const startUrl = `${entered.origin}/`;
 
   const fetcher = new Fetcher(opts);
   const renderOff = !opts.renderer && opts.render === false;
@@ -140,26 +147,58 @@ export async function crawlSite(input: string, opts: CrawlOptions = {}): Promise
 
     // 2. home page (follows redirects; the final URL defines the site). Before each redirect hop is requested, the
     //    robots.txt of the hop's origin is read and applied, so a site that says no gets no request but that file.
-    const homeRes = await tryGet(startUrl, "home page", { beforeRedirect: assertRobotsAllow });
+    let homeRes = await tryGet(startUrl, "home page", { beforeRedirect: assertRobotsAllow });
     if (!homeRes) throw new CrawlRefused(`could not fetch the home page: ${report.notes.at(-1) ?? report.skipped.at(-1)?.reason ?? "unknown error"}`);
-    const home = homeRes.url;
-    const origin = new URL(home).origin;
     // A home page that answers 4xx/5xx is an error page, not the site: stop instead of scoring it (PRD-02 requirement 5;
     // Decision 3c). The exception is the statuses A4 reports as a bot wall (401, 403, 429, 503): that is what an agent
     // meets too, so it stays a finding on a finished report (D-15). Only the status decides: an ordinary 404 or 500
     // page that happens to carry a challenge script is still an error page (D-121).
-    if (homeRes.status >= 400 && !WALL_STATUSES.has(homeRes.status)) {
-      throw new CrawlRefused(`the home page ${home} answered HTTP ${homeRes.status}; not scanning`);
+    const isErrorPage = (r: FetchResult) => r.status >= 400 && !WALL_STATUSES.has(r.status);
+    const rootStop = new CrawlRefused(`the home page ${homeRes.url} answered HTTP ${homeRes.status}; not scanning`);
+
+    // 2b. Path-scoped scan (PRD-07, D-168): a root that answers 404 or 410 has no site on it, so an app served under a
+    //     path (Crawlspace itself, under /agent-readiness) is scored from the path as entered, query dropped. A 200 root
+    //     is always scored, so a deep link on an ordinary site still reports the root (UX-1). The path's page may
+    //     redirect on the same host only; if it fails or leaves the host, the scan stops with the root's answer as before.
+    let scope = "/";
+    if (ROOT_GONE.has(homeRes.status) && entered.pathname !== "/") {
+      const rootStatus = homeRes.status;
+      const pathUrl = `${entered.origin}${entered.pathname}`;
+      await assertRobotsAllow(pathUrl);
+      const pathRes = await tryGet(pathUrl, "home page under the entered path", {
+        beforeRedirect: async (hop) => {
+          if (new URL(hop).host !== entered.host) throw new Error(`redirected off ${entered.host} to ${hop}`);
+          await assertRobotsAllow(hop);
+        },
+      });
+      if (!pathRes || isErrorPage(pathRes)) throw rootStop;
+      homeRes = pathRes;
+      const finalPath = new URL(pathRes.url).pathname;
+      scope = finalPath.endsWith("/") ? finalPath : `${finalPath}/`;
+      report.scope = { path: scope, rootStatus };
     }
+    if (isErrorPage(homeRes)) throw rootStop;
+    const home = homeRes.url;
+    const origin = new URL(home).origin;
+    /** Links and key pages come only from inside the scope (PRD-07 requirement 5). Root scans: no filter at all. */
+    const inScope = (u: string) => scope === "/" || (sameSite(u, home) && new URL(u).pathname.startsWith(scope));
+    /** The first of `urls` that answers 200, else the last one tried (its status is the finding). */
+    const firstFound = async (urls: string[], why: string): Promise<Resource> => {
+      let found: Resource | null = null;
+      for (const url of urls) {
+        found = resource(url, await tryGet(url, why));
+        if (found.status === 200) break;
+      }
+      return found!;
+    };
     if (origin !== origin0) report.notes.push(`home redirected to ${origin}; using its robots.txt`);
     const { resource: robots, groups } = await robotsFor(origin);
     const allowed = (url: string) => isAllowed(groups, ROBOTS_TOKEN, pathOf(url)).allowed;
 
-    // 3. sitemap (robots.txt pointer first, then /sitemap.xml; one level of sitemap index)
+    // 3. sitemap (robots.txt pointer first, then the scope's sitemap.xml, then /sitemap.xml; one level of sitemap index)
     const pointed = robots.body ? sitemapsFromRobots(robots.body).find((u) => sameSite(u, home)) : undefined;
-    const sitemapUrl = pointed ?? `${origin}/sitemap.xml`;
-    const smRes = await tryGet(sitemapUrl, "sitemap");
-    const sitemap = resource(sitemapUrl, smRes);
+    const atScope = (file: string) => (scope === "/" ? [`${origin}/${file}`] : [`${origin}${scope}${file}`, `${origin}/${file}`]);
+    const sitemap = await firstFound(pointed ? [pointed] : atScope("sitemap.xml"), "sitemap");
     let sitemapUrls: string[] = [];
     if (sitemap.body) {
       const parsed = parseSitemap(sitemap.body);
@@ -174,12 +213,13 @@ export async function crawlSite(input: string, opts: CrawlOptions = {}): Promise
       }
     }
 
-    // 4. llms.txt
-    const llmsRes = await tryGet(`${origin}/llms.txt`, "llms.txt");
-    const llms = resource(`${origin}/llms.txt`, llmsRes);
+    sitemapUrls = sitemapUrls.filter(inScope);
+
+    // 4. llms.txt (the scope's first, then the root's: the llms.txt proposal allows a subpath)
+    const llms = await firstFound(atScope("llms.txt"), "llms.txt");
 
     // 5. key pages
-    const homeLinks = extractLinks(homeRes.body, home);
+    const homeLinks = extractLinks(homeRes.body, home).filter((l) => inScope(l.url));
     const hint = guessSiteType(homeRes.body, [...homeLinks.map((l) => l.url), ...sitemapUrls]);
     const { picked, skipped } = pickKeyPages(hint, home, homeLinks, sitemapUrls, MAX_KEY_PAGES, allowed);
     for (const u of skipped) report.skipped.push({ url: u, reason: `robots.txt disallows ${ROBOTS_TOKEN}` });
@@ -192,7 +232,8 @@ export async function crawlSite(input: string, opts: CrawlOptions = {}): Promise
     // 6. cart / registration entry (GET only, never submitted)
     const action = findActionLink(hint, fetched.map((f) => ({ url: f.res.url, html: f.res.body })));
     if (action && !fetched.some((f) => f.res.url === action.url)) {
-      if (!allowed(action.url)) report.skipped.push({ url: action.url, reason: `robots.txt disallows ${ROBOTS_TOKEN}` });
+      if (!inScope(action.url)) report.skipped.push({ url: action.url, reason: `outside the scanned path ${scope}` });
+      else if (!allowed(action.url)) report.skipped.push({ url: action.url, reason: `robots.txt disallows ${ROBOTS_TOKEN}` });
       else {
         const r = await tryGet(action.url, "action page");
         if (r) fetched.push({ res: r, kind: action.kind });
@@ -225,7 +266,7 @@ export async function crawlSite(input: string, opts: CrawlOptions = {}): Promise
       report.notes.push(`rendering failed for ${renderFailures} of ${fetched.length} pages; ${naNote}`);
     }
 
-    const snapshot = SnapshotSchema.parse({ url: home, fetchedAt, siteTypeOverride: null, robots, sitemap, llms, pages, rendered: report.rendered });
+    const snapshot = SnapshotSchema.parse({ url: home, fetchedAt, siteTypeOverride: null, robots, sitemap, llms, pages, rendered: report.rendered, scope });
     return { snapshot, report };
   } finally {
     await renderer.close();

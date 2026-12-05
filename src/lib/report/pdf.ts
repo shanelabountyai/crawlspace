@@ -17,7 +17,7 @@ export interface PdfReportInput {
   enteredUrl?: string;
   scorecard: Scorecard;
   fixList: FixList;
-  crawl: { pageRequests: number; assetRequests: number; blockedBrowserRequests: number; skipped: { url: string; reason: string }[]; notes: string[] };
+  crawl: { pageRequests: number; assetRequests: number; blockedBrowserRequests: number; skipped: { url: string; reason: string }[]; notes: string[]; scope?: { path: string; rootStatus: number } };
 }
 
 const PAGE_W = 595.28; // A4
@@ -223,7 +223,9 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
   const siteType = `${SITE_TYPE_WORD[card.siteType] ?? card.siteType} (${SITE_TYPE_SOURCE[card.siteTypeSource] ?? card.siteTypeSource})`;
   w.text(`Scanned ${scannedOn(card.fetchedAt)} · site type ${siteType}`, { size: 9, color: MUTED, gap: 10 });
 
-  const deepPath = enteredDeepPath(input.enteredUrl, input.finalUrl);
+  const scope = input.crawl.scope;
+  const deepPath = scope ? null : enteredDeepPath(input.enteredUrl, input.finalUrl);
+  if (scope) w.text(REPORT_TEXT.pathScope(new URL(input.finalUrl).host, scope.rootStatus, scope.path), { size: 9, color: MUTED, gap: 10 });
   if (deepPath) w.text(REPORT_TEXT.deepLink(deepPath, input.finalUrl), { size: 9, color: MUTED, gap: 10 });
 
   // Overall: score box (PdfReport.dc.html). The readiness word follows the D-34 letter tone.

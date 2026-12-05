@@ -15,10 +15,10 @@ function readInside(dir: string, rel: string): string {
 export function loadSnapshotFromDir(dir: string): Snapshot {
   const manifest = ManifestSchema.parse(JSON.parse(readInside(dir, "snapshot.json")));
   const origin = new URL(manifest.url).origin;
-  const resource = (r: { status: number; file: string | null } | null, path: string) =>
+  const resource = (r: { status: number; file: string | null; url?: string } | null, path: string) =>
     r === null
       ? null
-      : { url: `${origin}${path}`, status: r.status, body: r.file === null ? null : readInside(dir, r.file) };
+      : { url: r.url ?? `${origin}${path}`, status: r.status, body: r.file === null ? null : readInside(dir, r.file) };
 
   return SnapshotSchema.parse({
     url: manifest.url,
@@ -28,6 +28,7 @@ export function loadSnapshotFromDir(dir: string): Snapshot {
     sitemap: resource(manifest.sitemap, "/sitemap.xml"),
     llms: resource(manifest.llms, "/llms.txt"),
     rendered: manifest.rendered,
+    scope: manifest.scope,
     pages: manifest.pages.map((p) => ({
       id: p.id,
       url: p.url,

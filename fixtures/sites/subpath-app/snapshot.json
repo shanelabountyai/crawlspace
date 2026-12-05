@@ -1,0 +1,31 @@
+{
+  "url": "https://subpath-app.example/app/",
+  "fetchedAt": "2026-11-01T12:00:00Z",
+  "siteTypeOverride": null,
+  "robots": {
+    "status": 404,
+    "file": null
+  },
+  "sitemap": {
+    "status": 200,
+    "file": "sitemap.xml",
+    "url": "https://subpath-app.example/app/sitemap.xml"
+  },
+  "llms": {
+    "status": 200,
+    "file": "llms.txt",
+    "url": "https://subpath-app.example/app/llms.txt"
+  },
+  "scope": "/app/",
+  "pages": [
+    {
+      "id": "home",
+      "url": "https://subpath-app.example/app/",
+      "kind": "home",
+      "status": 200,
+      "ttfbMs": 210,
+      "raw": "pages/home.raw.html",
+      "rendered": "pages/home.rendered.html"
+    }
+  ]
+}

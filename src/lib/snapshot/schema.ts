@@ -48,6 +48,12 @@ export const SnapshotSchema = z
      * before the flag existed, and every committed fixture, read as rendered.
      */
     rendered: z.boolean().default(true),
+    /**
+     * The path the site was scored under (PRD-07, D-168): "/" for every ordinary scan, "/app/" when the root answered
+     * 404 or 410 and the entered path was scored as the home page instead. Absent = "/", so every snapshot stored
+     * before the field existed reads as root-scoped.
+     */
+    scope: z.string().startsWith("/").endsWith("/").default("/"),
   })
   .strict()
   .superRefine((s, ctx) => {
@@ -67,6 +73,8 @@ const ManifestResourceSchema = z
   .object({
     status: z.number().int().min(0).max(599),
     file: z.string().nullable(),
+    /** Where the file was fetched, written only when it is not the usual root path (a robots.txt pointer, a path-scoped sitemap). */
+    url: z.string().url().optional(),
   })
   .strict();
 
@@ -80,6 +88,8 @@ export const ManifestSchema = z
     llms: ManifestResourceSchema.nullable(),
     /** See `SnapshotSchema.rendered`. Written only when false, so manifests of rendered snapshots are unchanged. */
     rendered: z.boolean().default(true),
+    /** See `SnapshotSchema.scope`. Written only when it is not "/", so root-scoped manifests are unchanged. */
+    scope: z.string().startsWith("/").endsWith("/").default("/"),
     pages: z
       .array(
         z

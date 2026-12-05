@@ -1,6 +1,6 @@
 # PRD-07 — Path-scoped scans
 
-Status: **Proposed** (2026-12-05, local session). Source: Shane's live self-scan for PRD-06 requirement 6 failed; his
+Status: **Built** (2026-12-05, local session, branch `docs/prd-07-path-scoped-scans`; build choices D-169). Not deployed. Was Proposed (2026-12-05). Source: Shane's live self-scan for PRD-06 requirement 6 failed; his
 choice is to build this rather than record the limit (D-167). **Scoring-adjacent:** it changes which page is the home
 page for some scans, Shane answered section 7 on 2026-12-05 (D-168), so it is ready to build.
 

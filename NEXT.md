@@ -1,5 +1,21 @@
 # Crawlspace — next
 
+## PRD-07 built: path-scoped scans (local session, 2026-12-05, branch `docs/prd-07-path-scoped-scans`, PR #26)
+
+- **Built** to D-168: a root that answers 404/410 with a non-`/` entered path makes that path (query dropped) the home
+  page; scope = final path plus trailing slash, same-host redirects only; sitemap = robots.txt pointer, then
+  `<scope>sitemap.xml`, then `/sitemap.xml`; llms.txt = scope, then root; links, sitemap URLs and the cart only from
+  inside the scope. A 200 or 5xx root behaves exactly as before. Build choices: D-169 (a failed or off-host path stops
+  with the root's message as before; an out-of-scope cart is skipped; optional `url` on manifest resources).
+- Snapshot `scope` (default `/`); report and PDF show the path-scope note in place of the deep-link note, and the h1 shows host plus scope.
+  Scope stored in the crawl-summary JSON: **no migration, no new dependency**. No check, weight or band changed; no
+  existing fixture or test changed. New fixture `subpath-app` (95.7; A1 partial, A3 and D1 pass from `/app/`).
+- **Gate (local):** lint 0, typecheck 0, unit 836 passed + 1 skipped (837), e2e 44/44, base-path 6/6.
+- PR #26 waits for Shane (local session). Nothing deployed.
+
+**Your hand steps:** review and merge #26; deploy by hand; scan `https://crawlspace.onrender.com/agent-readiness`
+and write the score into `docs/DEMO.md` stop 4 as verified live (expect A1 partial: no robots.txt at the host root).
+
 ## Deployed; PRD-07 written (local session, 2026-12-05, branch `docs/prd-07-path-scoped-scans`)
 
 - **Shane deployed** PRD-05, PRD-06 and the eventoolkit example. Checked live (read-only): home shows "See an example
