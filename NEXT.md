@@ -1,5 +1,17 @@
 # Crawlspace — next
 
+## Crawlspace's own score written into DEMO stop 4 (local session, 2026-12-05, branch `docs/demo-stop4-live-score`)
+
+- PR #26 (PRD-07) was merged. The CLI on main (47fd995) scanned the live `https://crawlspace.onrender.com/agent-readiness`:
+  **75.6 / 100** (A 83.3, B 100, C 0, D 33.3, E 100, F 100). Not passing: A1 partial (no robots.txt at the host root), C1
+  and C4 fail (no JSON-LD or Organization data), D2 fails (no OpenGraph). DEMO.md stop 4 now gives the score and the
+  caveats to concede.
+- Docs only. Gate: docs-links test 5/5. PR waits for Shane. Nothing deployed.
+
+**Your hand steps:** merge the PR; deploy PRD-07 by hand; run the same scan in the live UI and confirm 75.6.
+**Possible next item (not decided):** add JSON-LD Organization data and OpenGraph tags to the app. That would lift its own
+score (C1, C4, D2); it needs a PRD or a decision row first.
+
 ## PRD-07 built: path-scoped scans (local session, 2026-12-05, branch `docs/prd-07-path-scoped-scans`, PR #26)
 
 - **Built** to D-168: a root that answers 404/410 with a non-`/` entered path makes that path (query dropped) the home
