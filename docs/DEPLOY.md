@@ -458,7 +458,7 @@ The app serves `/robots.txt`, `/sitemap.xml` and `/llms.txt` itself (text in `sr
 edits). With a base path they are served under it (`/agent-readiness/robots.txt`); crawlers read robots.txt only at a
 host's root, so on assess.labintelligence.co the root robots.txt belongs to whatever serves the root, not to
 Crawlspace. Set `CRAWLSPACE_PUBLIC_ORIGIN` so these files can carry absolute URLs (without it there is no sitemap). A
-malformed `examples/labintelligence-co` folder makes `/example` fail but is logged and ignored by the home page,
+malformed `examples/eventoolkit-labintelligence-co` folder makes `/example` fail but is logged and ignored by the home page,
 sitemap and llms.txt. Not verified on the live site.
 
 ## Before going public (any option)

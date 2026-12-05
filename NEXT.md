@@ -1,5 +1,18 @@
 # Crawlspace — next
 
+## Deployed; PRD-07 written (local session, 2026-12-05, branch `docs/prd-07-path-scoped-scans`)
+
+- **Shane deployed** PRD-05, PRD-06 and the eventoolkit example. Checked live (read-only): home shows "See an example
+  report", `/example` 200 at 34.1, `/sitemap.xml` 200, robots.txt carries the Sitemap line, `/api/health` 200.
+- **Self-scan failed:** `crawlspace.onrender.com/agent-readiness` stops with the root's 404. The scanner always starts
+  at the host root (Decision 3b). Shane chose to build path-scoped scans (D-167): **PRD-07** written, Proposed.
+- Docs: DEMO.md stop 4 says blocked until PRD-07; PRD-06 status updated; DEPLOY.md example folder name fixed.
+- Docs only: no code, no gate run beyond CI. PR waits for Shane.
+
+**Next item:** Shane answers PRD-07 section 7 (3 questions, recommendations marked), recorded as the next D-row; then
+a run builds PRD-07 on Opus. After it ships and deploys: scan `https://crawlspace.onrender.com/agent-readiness` and
+write the score into DEMO.md stop 4.
+
 ## Example scan saved: eventoolkit.labintelligence.co (local session, 2026-12-04/05, branch `example/labintelligence-co`)
 
 PRD-06 hand step 2, run on Shane's machine. PR #25 waits for Shane (local, not a scheduled run). Nothing deployed.
