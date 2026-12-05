@@ -9,8 +9,8 @@
 - Docs: DEMO.md stop 4 says blocked until PRD-07; PRD-06 status updated; DEPLOY.md example folder name fixed.
 - Docs only: no code, no gate run beyond CI. PR waits for Shane.
 
-**Next item:** Shane answers PRD-07 section 7 (3 questions, recommendations marked), recorded as the next D-row; then
-a run builds PRD-07 on Opus. After it ships and deploys: scan `https://crawlspace.onrender.com/agent-readiness` and
+**Next item:** build PRD-07 on Opus. Shane answered section 7 (D-168: auto on root 404/410, path as entered, path
+first then root for sitemap and llms.txt). After it ships and deploys: scan `https://crawlspace.onrender.com/agent-readiness` and
 write the score into DEMO.md stop 4.
 
 ## Example scan saved: eventoolkit.labintelligence.co (local session, 2026-12-04/05, branch `example/labintelligence-co`)

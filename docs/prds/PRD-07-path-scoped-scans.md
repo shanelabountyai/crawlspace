@@ -2,7 +2,7 @@
 
 Status: **Proposed** (2026-12-05, local session). Source: Shane's live self-scan for PRD-06 requirement 6 failed; his
 choice is to build this rather than record the limit (D-167). **Scoring-adjacent:** it changes which page is the home
-page for some scans, so it needs Shane's answers to section 7 before a run builds it (as PRD-02 did, D-115).
+page for some scans, Shane answered section 7 on 2026-12-05 (D-168), so it is ready to build.
 
 ## 1. Problem and evidence
 
@@ -32,7 +32,7 @@ note and a new path-scope note in `words.ts`, `Report.tsx`, the PDF, a fixture s
 Out: check logic, weights, D-34 bands, CS-01..CS-05, the robots.txt parser, rate limits, schema (unless the scope
 cannot live in the stored snapshot JSON; then a migration, called out in the PR).
 
-## 5. Requirements (assuming the recommended answers in section 7; a run changes them if Shane answers otherwise)
+## 5. Requirements (Shane's answers, D-168)
 
 1. **Trigger.** Start at the root as today. If the root answers **404 or 410** and the entered path is not `/`, fetch
    the entered path (query and fragment dropped) as the home page instead. Any other root status behaves as today
@@ -41,9 +41,10 @@ cannot live in the stored snapshot JSON; then a migration, called out in the PR)
    path becomes the scope, and the redirect must stay on the same host.
 3. **robots.txt** is always read at the host root, as crawlers do. A 404 there is a real finding (A1 partial, as on any
    site), not an error.
-4. **Sitemap:** the robots.txt pointer first, then `<origin>/sitemap.xml`, then `<origin><scope>sitemap.xml`; the
-   first that answers 200 is used. **llms.txt:** `<origin>/llms.txt`, then `<origin><scope>llms.txt` (the llms.txt
-   proposal allows a subpath).
+4. **Sitemap:** the robots.txt pointer first (it is the site's own statement), then `<origin><scope>sitemap.xml`, then
+   `<origin>/sitemap.xml`; the first that answers 200 is used. **llms.txt:** `<origin><scope>llms.txt`, then
+   `<origin>/llms.txt` (the llms.txt proposal allows a subpath). Path first, then root: D-168 (3). Root-scoped scans
+   are unchanged.
 5. **Links and key pages** come only from inside the scope (links on the home page and sitemap URLs under the scope).
 6. **Report:** a note in place of the deep-link note: "The root of {host} answered {status}, so this report treats
    {scope} as the site's home page." The h1 shows host plus scope. The PDF says the same.
@@ -64,7 +65,7 @@ cannot live in the stored snapshot JSON; then a migration, called out in the PR)
 - A1 on `subpathapp` is partial (root robots.txt 404); A3 and D1 pass from the scoped files.
 - All fixtures equal their `expected.json`; CS-01..CS-05 tests green; unit, e2e and base-path suites green.
 
-## 7. Open questions for Shane (recommendation first)
+## 7. Questions for Shane: answered 2026-12-05 (D-168): 1 (a), 2 (a), 3 (b)
 
 1. **Trigger:** (a) automatic, only when the root answers 404/410 *(recommended: fixes the self-scan with no new UI,
    and an ordinary site's deep links are untouched)*; (b) an explicit "this site lives under a path" option on the
