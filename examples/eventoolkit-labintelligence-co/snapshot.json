@@ -1,26 +1,26 @@
 {
-  "url": "https://www.labintelligence.co/",
-  "fetchedAt": "2026-12-05T05:26:04.188Z",
+  "url": "https://eventoolkit.labintelligence.co/brief",
+  "fetchedAt": "2026-12-05T13:02:39.000Z",
   "siteTypeOverride": null,
   "robots": {
     "status": 200,
     "file": "robots.txt"
   },
   "sitemap": {
-    "status": 200,
-    "file": "sitemap.xml"
+    "status": 404,
+    "file": null
   },
   "llms": {
-    "status": 200,
-    "file": "llms.txt"
+    "status": 404,
+    "file": null
   },
   "pages": [
     {
       "id": "home",
-      "url": "https://www.labintelligence.co/",
+      "url": "https://eventoolkit.labintelligence.co/brief",
       "kind": "home",
       "status": 200,
-      "ttfbMs": 168,
+      "ttfbMs": 117,
       "raw": "pages/home.raw.html",
       "rendered": "pages/home.rendered.html"
     }

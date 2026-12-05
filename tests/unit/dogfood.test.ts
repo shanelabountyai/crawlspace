@@ -80,9 +80,9 @@ describe("the example report", () => {
     delete g[INJECT_KEY];
   });
 
-  it("lives in examples/labintelligence-co by default", () => {
-    expect(EXAMPLE_NAME).toBe("labintelligence-co");
-    expect(exampleDir()).toBe(join(process.cwd(), "examples", "labintelligence-co"));
+  it("lives in examples/eventoolkit-labintelligence-co by default", () => {
+    expect(EXAMPLE_NAME).toBe("eventoolkit-labintelligence-co");
+    expect(exampleDir()).toBe(join(process.cwd(), "examples", "eventoolkit-labintelligence-co"));
   });
 
   it("is null when the folder has no saved scan", async () => {
