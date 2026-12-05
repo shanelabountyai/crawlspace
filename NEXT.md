@@ -1,5 +1,21 @@
 # Crawlspace — next
 
+## Example scan saved: eventoolkit.labintelligence.co (local session, 2026-12-04/05, branch `example/labintelligence-co`)
+
+PRD-06 hand step 2, run on Shane's machine. PR #25 waits for Shane (local, not a scheduled run). Nothing deployed.
+
+- labintelligence.co scanned first: **100 / 100**, so `/example` showed "Nothing to fix". Shane chose to scan his
+  other sites and picked **eventoolkit.labintelligence.co, 34.1 / 100** (D-166). Others: assess. 70.7, tools. 64.9,
+  reserve. 21.6 (401 password wall).
+- `EXAMPLE_NAME` is now `eventoolkit-labintelligence-co` (`src/server/example.ts`, its test, `examples/README.md`,
+  `docs/DEMO.md` stop 3).
+- **Gate:** see the PR body; production build checked for `/example` 200 with the banner and a fix list.
+- PR #22 (decision import) conflicted with main after PRD-05/06; resolved by merging main (no force-push). Waits for
+  Shane; CI green.
+
+**Your hand steps:** review and merge #25 and #22; then PRD-06 steps 4 and 5 below (`CRAWLSPACE_PUBLIC_ORIGIN`,
+manual deploy, Crawlspace's own live score into `docs/DEMO.md`).
+
 ## PRD-06: demo script and dogfood example (scheduled run, 2026-12-04, branch `prd-06/demo-dogfood`)
 
 Second PR of the run, cut from main 6305762 after PRD-05 was merged (PR #23, merge commit 6305762; `check` and

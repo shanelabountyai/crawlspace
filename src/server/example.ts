@@ -6,10 +6,10 @@ import { injectedDeps } from "./crawl-options";
 /**
  * The example report (PRD-06 requirements 4 and 5; Shane, 2026-12-03: a static file in examples/, not a database row,
  * so retention (PRD-03) and database resets never remove it). The snapshot saved by
- * `npm run scan labintelligence.co -- --save examples/labintelligence-co` is scored on read by the same engine as every
+ * `npm run scan eventoolkit.labintelligence.co -- --save examples/eventoolkit-labintelligence-co` is scored on read by the same engine as every
  * scan (deterministic, CS-01) with the template fix list (no model call). Nothing is written anywhere.
  */
-export const EXAMPLE_NAME = "labintelligence-co";
+export const EXAMPLE_NAME = "eventoolkit-labintelligence-co";
 
 export type { ExampleReport };
 

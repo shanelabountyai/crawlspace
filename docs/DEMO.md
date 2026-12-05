@@ -21,9 +21,9 @@ Which commit Render serves is not recorded in the repo; Shane deploys by hand (a
    plan, which no run has read.
 2. **You:** run one scan of a site you own on the live site and keep the report link (D-06). Do not find out during
    the demo.
-3. **You:** the example report. Once your saved scan of labintelligence.co is committed (`examples/README.md`) and
+3. **You:** the example report. Once the saved scan of eventoolkit.labintelligence.co (D-166) is committed (`examples/README.md`) and
    deployed, the home page shows "See an example report" (`/example`): a fallback if the live scan is slow. Until
-   then the link is not shown. **Not yet available: no example scan has been committed.**
+   then the link is not shown. **Committed in PR #25; live after the next deploy.**
 4. **You:** Crawlspace's own score (PRD-06 requirement 6). Scan `crawlspace.onrender.com` on the live site after the
    PRD-06 deploy and write the score here as **verified live** with the date. **Not yet scanned.** Its robots.txt,
    sitemap.xml and llms.txt are served by the app since PRD-06 (text: `src/lib/dogfood.ts`, a proposal you edit; the
@@ -54,7 +54,7 @@ Which commit Render serves is not recorded in the repo; Shane deploys by hand (a
 If the live site is slow or down, the README "Demo script" runs the same product on a laptop with no internet after
 `npm ci`: `npm run demo`, then http://127.0.0.1:7901 with the fixture sites `http://walledshop.test:7911/` and
 `http://goodshop.test:7911/`. Every local mark above was produced on that harness. Until a real example is committed,
-the harness's "See an example report" link opens a fixture shop, not labintelligence.co (always, by design).
+the harness's "See an example report" link opens a fixture shop, not the eventoolkit example (always, by design).
 
 Read `docs/REVIEW-2026-11-20.md` before a demo for what is still open. Evidence for the live marks:
 `docs/RELEASE_NOTES.md` "Live verification".

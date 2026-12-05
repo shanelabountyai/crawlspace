@@ -1,0 +1,28 @@
+{
+  "url": "https://eventoolkit.labintelligence.co/brief",
+  "fetchedAt": "2026-12-05T13:02:39.000Z",
+  "siteTypeOverride": null,
+  "robots": {
+    "status": 200,
+    "file": "robots.txt"
+  },
+  "sitemap": {
+    "status": 404,
+    "file": null
+  },
+  "llms": {
+    "status": 404,
+    "file": null
+  },
+  "pages": [
+    {
+      "id": "home",
+      "url": "https://eventoolkit.labintelligence.co/brief",
+      "kind": "home",
+      "status": 200,
+      "ttfbMs": 117,
+      "raw": "pages/home.raw.html",
+      "rendered": "pages/home.rendered.html"
+    }
+  ]
+}

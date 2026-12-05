@@ -15,12 +15,25 @@ Build-log #25: agent-readiness scanner. Point it at a site, get a scorecard (/10
 - If a question is already answered there, follow it. Do not ask Shane again.
 - When Shane decides something in chat, the next session in this repo records it there before building on it.
 
+- Chat decisions imported on 2026-12-02 are at the bottom of `docs/DECISIONS.md` under "Imported from chat (Dec 2 2026)". They have no D-numbers, and that section also lists what is still Unverified.
+
+## Stack
+Next.js on port **7900** (`npm run dev`), Playwright Chromium for rendering (D-02), Prisma on SQLite (D-03), and Vitest plus Playwright for tests. In production it is a Docker image (`node:22-bookworm`) on Render with a 1 GB disk (`render.yaml`). The live operator page is off, with `CRAWLSPACE_OPERATOR_PASSWORD` unset. The live fix list comes from templates, because there is no Anthropic key on Render (by Shane's choice).
+
+## Production repo
+This repo serves the public tool. Merging to `main` does not deploy, because `render.yaml` has `autoDeployTrigger: "off"`. Shane deploys by hand.
+
 ## Run policy
-- Branch + PR. **Merge when CI is green** (D-148). Merging does not deploy.
-- Never push straight to `main`, never force-push, never change Render or Cloudflare settings, env vars or secrets, never deploy.
-- No live model calls in cloud sessions (no Anthropic key there); use the fake model and template fallback.
-- No real company names in fixtures; never print a secret.
-- End every session by updating `NEXT.md`: built, decided, left open, gate output.
+- Always branch and open a PR.
+- **Scheduled or unattended runs merge their PR when CI is green** (D-148). That holds only while Render auto-deploy is off. If it is ever turned on, they stop at the PR again.
+- **Any other PR waits for Shane.** That includes local or chat-started ones, such as the docs PR that imported these decisions. This follows the cross-repo rule that production repos wait for Shane.
+- Never push straight to `main` and never force-push. Never change Render or Cloudflare settings, env vars or secrets, and never deploy. Do not edit `render.yaml` or the `Dockerfile` without Shane.
+- Cloud sessions make no live model calls, since they have no Anthropic key. Use the fake model and the template fallback (D-25).
+- Never call Notion, Stripe or Postman from an unattended run.
+- No real company names in fixtures, and never print a secret.
+- No invented numbers, metrics or testimonials in the product, the docs or the briefs (D-33, D-85).
+- LinkedIn copy (`docs/LINKEDIN_DRAFTS.md`): never use the "26 to 3" figure, and never name PMI.
+- End every session by updating `NEXT.md`: what was built, decided and left open, plus the gate output.
 
 ## Commands
 `npm test` · `npm run lint` · `npm run typecheck` · `npm run build` · `npm run e2e` · `npm run e2e:base-path` · `npm run scan:fixture` · `npm run demo`
