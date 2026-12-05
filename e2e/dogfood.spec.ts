@@ -2,6 +2,9 @@
 // Scans crawlspace.test only: e2e/phase4.spec.ts counts the goodshop rows in the shared e2e database.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { c1JsonLdParses } from "../src/lib/checks/c1-jsonld-parses";
+import { c4Organization } from "../src/lib/checks/c4-organization";
+import { d2OpenGraph } from "../src/lib/checks/d2-opengraph";
 
 const SITES = 7911;
 
@@ -75,4 +78,15 @@ test("acceptance 3: the home page links to the example report, which opens with 
   // a phone sees no sideways scroll
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("D-170: the home page's own HTML passes C1, C4 and D2, and og:image answers with a PNG", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  const page = { url: "http://127.0.0.1:7901/", rawHtml: html, renderedHtml: html };
+  const ctx = { snapshot: { pages: [page] }, home: page } as never;
+  for (const check of [c1JsonLdParses, c4Organization, d2OpenGraph]) expect((check.run(ctx) as { status: string }).status, check.id).toBe("pass");
+  expect(html).toContain('<meta property="og:url" content="http://127.0.0.1:7901/"');
+  const img = await request.get("/og.png");
+  expect(img.status()).toBe(200);
+  expect(img.headers()["content-type"]).toBe("image/png");
 });

@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { BASE_PATH } from "@/lib/base-path";
+import { homeOpenGraph } from "@/lib/dogfood";
 import { EXAMPLE_TEXT, urlErrorText } from "@/lib/report/words";
 import { exampleOrNull } from "@/server/example";
 import { BrandHeader } from "./components/BrandBar";
 import { ScanForm } from "./components/ScanForm";
+import { publicOrigin } from "@/server/public-origin";
+
+export function generateMetadata(): Metadata {
+  return { openGraph: homeOpenGraph(publicOrigin(), BASE_PATH) };
+}
 
 /** Scan form (Form.dc.html desktop, PhoneForm.dc.html at 390 px). */
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

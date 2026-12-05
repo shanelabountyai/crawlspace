@@ -1,5 +1,20 @@
 # Crawlspace — next
 
+## Own metadata: JSON-LD + OpenGraph (local session, 2026-12-05, branch `feat/self-metadata`)
+
+- Shane chose to lift Crawlspace's own score (D-170). Organization JSON-LD on every page (root layout); OpenGraph on
+  the home page, with og:url and og:image (`/og.png`, drawn by `next/og`) only when `CRAWLSPACE_PUBLIC_ORIGIN` is set.
+  The tag wording is a proposal in `src/lib/dogfood.ts`. No check or weight changed, no migration, no new dependency.
+- New e2e test runs the real C1, C4 and D2 checks on the app's own home page HTML: all pass.
+- **Gate (local):** lint 0, typecheck 0, unit 839 passed + 1 skipped (840), e2e `dogfood.spec.ts` 4/4 on a fresh
+  build. Full e2e and base-path are left to CI. The og.png image was not checked by eye.
+- PR waits for Shane. Nothing deployed. PR #27 (DEMO stop 4 at 75.6) is still open. Once this deploys, the live score
+  should rise (C1, C4, D2 pass; A1 stays partial, since there is no robots.txt at the Render host root). Rescan and
+  update stop 4 then.
+
+**Your hand steps:** merge #27 and this PR; deploy by hand; rescan `https://crawlspace.onrender.com/agent-readiness`.
+**Next item:** write the new live score into `docs/DEMO.md` stop 4 (docs only, Haiku or Sonnet).
+
 ## PRD-07 built: path-scoped scans (local session, 2026-12-05, branch `docs/prd-07-path-scoped-scans`, PR #26)
 
 - **Built** to D-168: a root that answers 404/410 with a non-`/` entered path makes that path (query dropped) the home
