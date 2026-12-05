@@ -85,7 +85,7 @@ export function fixtureRoutes(name: string, base: string): Routes {
   }
   const res = (key: string, path: string, type: string) => {
     const r = m[key];
-    if (r && r.file) routes[path] = { status: r.status, type, body: fix(readFileSync(join(dir, r.file), "utf8")) };
+    if (r && r.file) routes[r.url ? new URL(r.url).pathname : path] = { status: r.status, type, body: fix(readFileSync(join(dir, r.file), "utf8")) };
   };
   res("robots", "/robots.txt", "text/plain");
   res("sitemap", "/sitemap.xml", "application/xml");

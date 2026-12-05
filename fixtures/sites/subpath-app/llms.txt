@@ -1,0 +1,6 @@
+# Larkspur Planner
+
+> A planning tool for community gardens. A fictional site used as a Crawlspace test fixture.
+
+- [Home](https://subpath-app.example/app/): what the planner does
+- [Guide](https://subpath-app.example/app/guide): how to plan a season

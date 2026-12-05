@@ -127,3 +127,12 @@ test("a scan of /nope-404-page shows the deep-link note; a scan of / does not", 
   await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");
   await expect(page.getByTestId("deep-link-note")).toHaveCount(0);
 });
+
+test("a site served under /app/ on a host whose root answers 404 is scored from /app/, with the path-scope note (PRD-07)", async ({ page }) => {
+  await startScan(page, `http://subpathapp.test:${SITES}/app`);
+  await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");
+  await expect(page.getByTestId("path-scope-note")).toHaveText(`iThe root of subpathapp.test:${SITES} answered 404, so this report treats /app/ as the site's home page.`);
+  await expect(page.getByTestId("deep-link-note")).toHaveCount(0);
+  await expect(page.getByTestId("final-url")).toHaveText(`${site("subpathapp.test")}app/`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`for subpathapp.test:${SITES}/app/`);
+});

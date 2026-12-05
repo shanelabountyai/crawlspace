@@ -46,6 +46,8 @@ export const REPORT_TEXT = {
   scoreFor: (host: string) => `for ${host}`,
   /** Requirement 3: shown only when the address entered was not the site's home page. */
   deepLink: (path: string, home: string) => `You entered ${path}. Crawlspace scores a site from its home page, so this report is for ${home}.`,
+  /** PRD-07 requirement 6: in place of the deep-link note when the root answered 404/410 and a path was scored. */
+  pathScope: (host: string, status: number, scope: string) => `The root of ${host} answered ${status}, so this report treats ${scope} as the site's home page.`,
   fixesHeading: "Fix these first",
   /** Requirement 6: at 100/100 the heading says so instead of "Fix these first". */
   noFixesHeading: "Nothing to fix",

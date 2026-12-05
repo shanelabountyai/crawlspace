@@ -41,14 +41,16 @@ export function Report({
   const applicable = card.checks.length - counts["not-applicable"];
   const ready = readinessFor(card.overall);
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const host = hostOf(report.finalUrl);
+  // A path-scoped scan (PRD-07) is named by host plus scope, and its note replaces the deep-link note
+  const scope = crawl.scope;
+  const host = `${hostOf(report.finalUrl)}${scope ? scope.path : ""}`;
   // The visitor pasted a page that is not the home page: say which page this report is for (PRD-04 requirement 3)
-  const deepPath = enteredDeepPath(enteredUrl, report.finalUrl);
+  const deepPath = scope ? null : enteredDeepPath(enteredUrl, report.finalUrl);
 
   return (
     <>
       <section aria-label="Scan details" className="scan-details">
-        <span className="scan-host">{hostOf(report.finalUrl)}</span>
+        <span className="scan-host">{host}</span>
         <span>
           Site type: <strong data-testid="site-type">{SITE_TYPE_WORD[card.siteType] ?? card.siteType}</strong> ({SITE_TYPE_SOURCE[card.siteTypeSource] ?? card.siteTypeSource})
         </span>
@@ -65,6 +67,14 @@ export function Report({
             i
           </span>
           <span>{REPORT_TEXT.deepLink(deepPath, report.finalUrl)}</span>
+        </p>
+      ) : null}
+      {scope ? (
+        <p className="callout note" data-testid="path-scope-note">
+          <span className="callout-glyph" aria-hidden="true">
+            i
+          </span>
+          <span>{REPORT_TEXT.pathScope(hostOf(report.finalUrl), scope.rootStatus, scope.path)}</span>
         </p>
       ) : null}
 

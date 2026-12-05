@@ -1,0 +1,32 @@
+{
+  "siteType": "other",
+  "overall": 95.7,
+  "categories": {
+    "A": 88.9,
+    "B": 100,
+    "C": 100,
+    "D": 100,
+    "E": 100,
+    "F": 100
+  },
+  "checks": {
+    "A1": "partial",
+    "A2": "pass",
+    "A3": "pass",
+    "A4": "pass",
+    "B1": "pass",
+    "B2": "pass",
+    "C1": "pass",
+    "C2": "not-applicable",
+    "C3": "not-applicable",
+    "C4": "pass",
+    "D1": "pass",
+    "D2": "pass",
+    "E1": "not-applicable",
+    "E2": "pass",
+    "E3": "not-applicable",
+    "E4": "not-applicable",
+    "F1": "pass",
+    "F2": "pass"
+  }
+}
