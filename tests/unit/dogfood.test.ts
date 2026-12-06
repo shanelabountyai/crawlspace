@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { llmsTxt, robotsTxt, sitemapXml } from "@/lib/dogfood";
+import { homeOpenGraph, llmsTxt, robotsTxt, sitemapXml } from "@/lib/dogfood";
 import { fixtureSnapshot } from "@/lib/fixtures";
 import { isAllowed, parseRobots } from "@/lib/robots";
 import { scanSnapshot } from "@/lib/scan";
@@ -125,5 +125,17 @@ describe("the example report", () => {
       console.error = orig;
     }
     expect(errors.join(" ")).toContain("could not be read");
+  });
+});
+
+describe("home OpenGraph (D-170)", () => {
+  it("absolute og:url and og:image under the base path with an origin; neither without one", () => {
+    const og = homeOpenGraph("https://example.test", "/agent-readiness");
+    expect(og.url).toBe("https://example.test/agent-readiness/");
+    expect(og.images).toEqual(["https://example.test/agent-readiness/og.png"]);
+    const bare = homeOpenGraph(null, "");
+    expect(bare).not.toHaveProperty("url");
+    expect(bare).not.toHaveProperty("images");
+    expect(bare.title).toBeTruthy();
   });
 });

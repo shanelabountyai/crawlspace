@@ -56,3 +56,25 @@ export function sitemapXml(origin: string, basePath: string, example: { fetchedA
     "",
   ].join("\n");
 }
+
+/** Organization JSON-LD on every page (C1, C4 on Crawlspace's own scan; D-170). */
+export const ORG_JSONLD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Lab Intelligence",
+  url: "https://labintelligence.co",
+} as const;
+
+/**
+ * Home page OpenGraph tags (D2, D-170). og:url and og:image must be absolute, so they appear only when the public origin
+ * is set (D-164); without it the check reads partial.
+ */
+export function homeOpenGraph(origin: string | null, basePath: string) {
+  return {
+    title: "Crawlspace: agent-readiness scanner",
+    description: "How well can AI agents read and act on your site? A score out of 100 and a ranked fix list.",
+    type: "website" as const,
+    siteName: "Crawlspace by Lab Intelligence",
+    ...(origin ? { url: publicUrl(origin, basePath, "/"), images: [publicUrl(origin, basePath, "/og.png")] } : {}),
+  };
+}
