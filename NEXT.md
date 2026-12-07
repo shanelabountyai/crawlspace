@@ -1,5 +1,18 @@
 # Crawlspace — next
 
+## Live score 100 written into DEMO stop 4 (local session, 2026-12-07, branch `docs/demo-stop4-live-100`)
+
+- Shane merged #29 and #30 and deployed 046ff9c. Live check: `crawlspace.onrender.com/robots.txt` answers 308 to
+  `/agent-readiness/robots.txt`, which serves the rules and the Sitemap line.
+- The CLI on main scanned `https://crawlspace.onrender.com/agent-readiness`: **100 / 100**, every category 100, no check
+  below pass. Six do not apply: A2 (no verified AI-agent list) and C2, C3, E1, E3, E4 (site type `other`).
+  DEMO.md stop 4 now says 100 and concedes those six, plus the fact that the root robots.txt is a redirect.
+- Docs only. Gate: docs-links test 5/5. PR waits for Shane. Nothing deployed.
+
+**Your hand steps:** merge the PR; optionally run the same scan in the live UI and confirm 100, and try one UI scan of a
+normal site (PRD-07's first production run).
+**Next item:** none queued.
+
 ## Host-root robots.txt for A1 (local session, 2026-12-07, branch `fix/root-robots`, stacked on #29)
 
 - D-172: with a base path, `/robots.txt` at the host root now 308-redirects to `<base path>/robots.txt`
