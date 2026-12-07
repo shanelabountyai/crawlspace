@@ -1,5 +1,19 @@
 # Crawlspace — next
 
+## Host-root robots.txt for A1 (local session, 2026-12-07, branch `fix/root-robots`, stacked on #29)
+
+- D-172: with a base path, `/robots.txt` at the host root now 308-redirects to `<base path>/robots.txt`
+  (`next.config.ts` `redirects()`; Next refuses an internal rewrite outside the base path). No base path = no change.
+- **Gate (local):** lint 0, typecheck 0, base-path build + e2e 6/6 (new assertions for the 308 and its text). Default
+  e2e and unit tests are left to CI (only the config and one spec changed).
+- The D-171 deploy also put PRD-07 (#26) live for the first time; it had only run locally before.
+- PR waits for Shane. Not deployed.
+
+**Your hand steps:** merge #29 then this PR; deploy by hand; rescan `https://crawlspace.onrender.com/agent-readiness`
+(expect A1 pass, about 100). Also try one live UI scan of a normal site and one of a site under a path (PRD-07's
+first production run).
+**Next item:** write the new score into DEMO stop 4 (docs only, Sonnet).
+
 ## Deployed D-170; live score 95.1 written into DEMO stop 4 (local session, 2026-12-07, branch `docs/demo-stop4-95`)
 
 - Shane chose a one-time exception (D-171): Claude clicked Manual Deploy → latest commit (b07d1c5, PR #28) in Shane's
