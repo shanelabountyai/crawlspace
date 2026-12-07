@@ -164,6 +164,11 @@ test("PRD-06: robots.txt, sitemap.xml and llms.txt are served under the base pat
   const r = await robots.text();
   expect(r).toContain(`Sitemap: http://127.0.0.1:7901${BP}/sitemap.xml`);
   expect(r).toContain(`Disallow: ${BP}/api/`);
+  // D-172: the host root's robots.txt redirects here (crawlers read it only at the root).
+  const hop = await request.get("/robots.txt", { maxRedirects: 0 });
+  expect(hop.status()).toBe(308);
+  expect(hop.headers()["location"]).toBe(`${BP}/robots.txt`);
+  expect(await (await request.get("/robots.txt")).text()).toBe(r);
   const sitemap = await request.get(`${BP}/sitemap.xml`);
   expect(sitemap.status()).toBe(200);
   expect(await sitemap.text()).toContain(`<loc>http://127.0.0.1:7901${BP}/</loc>`);

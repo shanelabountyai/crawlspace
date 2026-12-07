@@ -35,6 +35,13 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // The one exception to "nothing outside the base path" (D-172): robots.txt is only read at the host root, so the
+  // root redirects to the app's own (its rules already carry the base path; crawlers follow robots.txt redirects,
+  // RFC 9309 2.3.1.2). A redirect, because Next refuses an internal rewrite outside the base path. Only matters on a
+  // host the app owns, e.g. crawlspace.onrender.com; the proxy host forwards only the base path, so its root is untouched.
+  async redirects() {
+    return basePath ? [{ source: "/robots.txt", destination: `${basePath}/robots.txt`, basePath: false, permanent: true }] : [];
+  },
   serverExternalPackages: ["playwright", "playwright-core", "better-sqlite3", "@prisma/adapter-better-sqlite3", "undici"],
 };
 
