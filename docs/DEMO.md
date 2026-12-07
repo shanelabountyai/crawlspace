@@ -24,12 +24,15 @@ Which commit Render serves is not recorded in the repo; Shane deploys by hand (a
 3. **You:** the example report. Once the saved scan of eventoolkit.labintelligence.co (D-166) is committed (`examples/README.md`) and
    deployed, the home page shows "See an example report" (`/example`): a fallback if the live scan is slow. Until
    then the link is not shown. **Committed in PR #25; live after the next deploy.**
-4. **Crawlspace's own score: 95.1 / 100**, checked 2026-12-07 against the live site
-   (`https://crawlspace.onrender.com/agent-readiness`, deployed at b07d1c5, scanned by the CLI on main). It was 75.6
-   before the D-170 metadata. The root `https://crawlspace.onrender.com/` answers 404, so the scan treats
-   `/agent-readiness/` as the home page and says so in a note (D-167, D-169). Categories: Access 83.3, Readable without
-   JS 100, Structured data 100, Machine guidance 100, Actionability 100, Speed 100. What it misses, so concede it before
-   you're asked: A1 partial (robots.txt is read at the host root, where the app serves none). **You:** run the same
+4. **Crawlspace's own score: 100 / 100**, checked 2026-12-07 against the live site
+   (`https://crawlspace.onrender.com/agent-readiness`, deployed at 046ff9c, scanned by the CLI on main). It was 75.6
+   before the D-170 metadata and 95.1 before the D-172 host-root robots.txt redirect. The root
+   `https://crawlspace.onrender.com/` answers 404, so the scan treats `/agent-readiness/` as the home page and says so
+   in a note (D-167, D-169). Every category is 100 and every check passes or does not apply. What to concede before
+   you're asked: the host root's `/robots.txt` is a 308 redirect to the base-path one, not a file of its own (D-172),
+   and 100 is over the checks that apply. Six do not: A2 (Crawlspace has no verified AI-agent list yet) and, because
+   the site type is the default `other`, C2, C3, E1, E3 and E4 (product, event, call to action, guest path, CAPTCHA).
+   **You:** run the same
    scan in the live UI and confirm the score matches. Its robots.txt, sitemap.xml and llms.txt are served by the app
    since PRD-06 (text: `src/lib/dogfood.ts`, a proposal you edit; the sitemap needs `CRAWLSPACE_PUBLIC_ORIGIN`,
    `docs/DEPLOY.md`).
