@@ -1,5 +1,16 @@
 # Crawlspace — next
 
+## Deployed D-170; live score 95.1 written into DEMO stop 4 (local session, 2026-12-07, branch `docs/demo-stop4-95`)
+
+- Shane chose a one-time exception (D-171): Claude clicked Manual Deploy → latest commit (b07d1c5, PR #28) in Shane's
+  Render dashboard. Nothing else touched. The live page served JSON-LD about 90 s later.
+- The CLI on main scanned `https://crawlspace.onrender.com/agent-readiness`: **95.1 / 100** (A 83.3, all others 100).
+  Only A1 is partial (no robots.txt at the host root). DEMO.md stop 4 now says 95.1.
+- Docs only. PR waits for Shane.
+
+**Your hand steps:** merge the PR; optionally run the same scan in the live UI and confirm 95.1.
+**Next item:** none queued. A1 needs a robots.txt at the Render host root, which the app does not own under the base path.
+
 ## Own metadata: JSON-LD + OpenGraph (local session, 2026-12-05, branch `feat/self-metadata`)
 
 - Shane chose to lift Crawlspace's own score (D-170). Organization JSON-LD on every page (root layout); OpenGraph on
