@@ -7,7 +7,7 @@ Build-log #25: agent-readiness scanner. Point it at a site, get a scorecard (/10
 ## Read first
 1. `NEXT.md` — session state; the top section is the latest run.
 2. `docs/DECISIONS.md` — **authoritative decision log (D-01 onward)**. A decision there outranks the PRD.
-3. `docs/PRD.md` and `docs/prds/` (PRD-01 to PRD-06). `docs/DEPLOY.md` for Render, base path and operator page.
+3. `docs/PRD.md` and `docs/prds/` (PRD-01 to PRD-08). `docs/DEPLOY.md` for Render, base path and operator page.
 4. `docs/design/HANDOFF.md` for design calls.
 
 ## Decisions: where they live and how to add one

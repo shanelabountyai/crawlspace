@@ -1,5 +1,15 @@
 # Crawlspace — next
 
+## PRD-08 written: impostor check (chat session, 2026-12-09, branch `docs/prd-08-impostor-check`)
+
+- Shane asked whether AI assistants citing impostor sites (Scrunch webinar: about 17% of Fortune 500 companies, vendor
+  source) is a tool opportunity. His calls (D-173): regional and mid-market brands first, built as a lead-gen add-on to
+  Crawlspace. PRD-08 written, Proposed. The number PRD-05 was taken, so this is PRD-08.
+- Docs only: PRD-08, D-173, PRD index row, this entry. No code, no gate run beyond CI. PR waits for Shane.
+
+**Your hand steps:** answer PRD-08 section 7 (live engines and cost, score, opt-in, fallback, limits); merge the PR.
+**Next item:** build PRD-08 once section 7 is answered (model pick at that point).
+
 ## Live score 100 written into DEMO stop 4 (local session, 2026-12-07, branch `docs/demo-stop4-live-100`)
 
 - Shane merged #29 and #30 and deployed 046ff9c. Live check: `crawlspace.onrender.com/robots.txt` answers 308 to

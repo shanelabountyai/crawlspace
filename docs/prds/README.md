@@ -13,6 +13,7 @@ D-100), rank 1 (Shane's live smoke test), ranks 32-34 (SEC-7, CQ-11, NEXT 7b: ch
 | [PRD-05](PRD-05-visual-a11y-polish.md) | Visual and accessibility polish | 21: DS-1, UX-7, A11Y-5; 25: DS-3, DS-4; 26: A11Y-4; 29: DS-5, DS-8, DS-9, DS-10; 30: DS-7; 31: A11Y-3 | M | PRD-04 (shared elements); D-60 amendment for A11Y-3: **given** (D-149, D-150) | Built (2026-12-04, D-149 to D-158); see the PRD's status line for what is narrowed |
 | [PRD-06](PRD-06-demo-dogfood.md) | Demo script and dogfood assets | 10 (restructure): UX-9; 20: UX-10 | S-M | Shane-owned domain for the example scan (D-18): **given**, labintelligence.co (D-159); Shane's robots/llms text: **proposed, his to edit** (D-163); rank 1 | Built except the example scan and the live self-scan (2026-12-04, D-159 to D-165); both are Shane's hand steps |
 | [PRD-07](PRD-07-path-scoped-scans.md) | Path-scoped scans | not from the review: Shane's live self-scan, 2026-12-05 (D-167) | M | Shane's answers to its section 7 (scoring-adjacent): **given** (D-168) | Built, PR waits for Shane; not deployed (2026-12-05, D-169) |
+| [PRD-08](PRD-08-impostor-check.md) | Impostor check (AI answers citing look-alike sites) | not from the review: Scrunch webinar, 2026-12-09 (D-173) | L | Shane's answers to its section 7 (live engines and cost, score, opt-in): **open** | Proposed (2026-12-09) |
 
 Rank 9 (PDF gate moved after "Fix these first", Decision 4b, no new copy): built on branch `leadmagnet/2026-11-21`
 (draft PR, D-102), not merged.
