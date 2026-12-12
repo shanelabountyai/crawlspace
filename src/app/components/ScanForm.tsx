@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { REPORT_TEXT } from "@/lib/report/words";
+import { IMPOSTOR_FORM_TEXT, REPORT_TEXT } from "@/lib/report/words";
+import { IMPOSTOR_PROMPTS_PER_ENGINE } from "@/server/limits"; // numbers only, no server code
 import { stopView } from "./present";
 import { withBasePath } from "@/lib/base-path";
 
@@ -18,11 +19,14 @@ export function ScanForm({ initialError, initialUrl }: { initialError?: string |
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return; // aria-disabled, not disabled, so keyboard focus stays on the button (D-63)
-    const url = String(new FormData(e.currentTarget).get("url") ?? "");
+    const form = new FormData(e.currentTarget);
+    const url = String(form.get("url") ?? "");
+    // The impostor opt-in (PRD-08): only sent when ticked, so an unticked form posts exactly what it did before
+    const extra = form.get("impostor") === "yes" ? { impostor: true, brand: String(form.get("brand") ?? ""), domains: String(form.get("domains") ?? "") } : {};
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(withBasePath("/api/scans"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
+      const res = await fetch(withBasePath("/api/scans"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, ...extra }) });
       const data = (await res.json()) as { id?: string; error?: string };
       if (!res.ok || !data.id) {
         setError(data.error ?? `something went wrong (HTTP ${res.status})`);
@@ -65,6 +69,37 @@ export function ScanForm({ initialError, initialUrl }: { initialError?: string |
           </button>
         </div>
       </div>
+      {/* Unticked by default (D-174 3a). The two optional fields show when the box is ticked, by CSS (:has), so this works without JavaScript too. */}
+      <fieldset className="impostor-opt" data-testid="impostor-opt">
+        <legend className="sr-only">{IMPOSTOR_FORM_TEXT.optIn}</legend>
+        <label className="impostor-check" htmlFor="impostor">
+          <input id="impostor" name="impostor" type="checkbox" value="yes" defaultChecked={false} aria-describedby="impostor-hint" data-testid="impostor-optin" />
+          <span>{IMPOSTOR_FORM_TEXT.optIn}</span>
+        </label>
+        <p className="meta" id="impostor-hint">
+          {IMPOSTOR_FORM_TEXT.optInHint(IMPOSTOR_PROMPTS_PER_ENGINE)}
+        </p>
+        <div className="impostor-fields">
+          <div className="field">
+            <label htmlFor="brand" className="field-label">
+              {IMPOSTOR_FORM_TEXT.brandLabel}
+            </label>
+            <input id="brand" className="input" name="brand" type="text" maxLength={100} autoComplete="organization" aria-describedby="brand-hint" />
+            <p className="meta" id="brand-hint">
+              {IMPOSTOR_FORM_TEXT.brandHint}
+            </p>
+          </div>
+          <div className="field">
+            <label htmlFor="domains" className="field-label">
+              {IMPOSTOR_FORM_TEXT.domainsLabel}
+            </label>
+            <input id="domains" className="input" name="domains" type="text" spellCheck={false} aria-describedby="domains-hint" />
+            <p className="meta" id="domains-hint">
+              {IMPOSTOR_FORM_TEXT.domainsHint}
+            </p>
+          </div>
+        </div>
+      </fieldset>
       {msg ? (
         <div className="callout bad form-error" id="scan-error">
           <span className="callout-glyph" aria-hidden="true">

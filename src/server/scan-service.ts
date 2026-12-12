@@ -2,11 +2,13 @@ import { assertAllowed, CrawlRefused, normaliseStartUrl, scanUrl, SsrfError, typ
 import { generateFixList, type FixListModel } from "@/lib/fixlist";
 import { publicReason, SCAN_LIMIT_TEXT } from "@/lib/report/words";
 import { modelFromEnv } from "./anthropic-model";
+import { enginesFromEnv } from "./answer-engines";
+import { ImpostorService, type ImpostorRequest } from "./impostor-service";
 import { injectedDeps } from "./crawl-options";
 import { getDb } from "./db";
 import { hubspotFromEnv } from "./hubspot";
 import { LeadService } from "./lead-service";
-import { HOUR_MS, PRODUCTION_PDF_LIMITS, PRODUCTION_SCAN_LIMITS, PRUNE_EVERY_MS, QUEUE_LIMIT, REPORT_RETENTION_DAYS, SCAN_DEADLINE_MS, WindowCounter, type PdfLimits, type ScanLimits } from "./limits";
+import { HOUR_MS, PRODUCTION_IMPOSTOR_LIMITS, PRODUCTION_PDF_LIMITS, PRODUCTION_SCAN_LIMITS, PRUNE_EVERY_MS, QUEUE_LIMIT, REPORT_RETENTION_DAYS, SCAN_DEADLINE_MS, WindowCounter, type PdfLimits, type ScanLimits } from "./limits";
 import { clipScorecard, LeadStore, ScanStore, summariseCrawl } from "./store";
 
 export { QUEUE_LIMIT } from "./limits";
@@ -19,11 +21,18 @@ export interface SubmitOptions {
   client?: string;
   /** The signed-in operator's rerun (D-40): always a new scan, not counted against the hourly limits. The queue limit still applies. */
   operator?: boolean;
+  /**
+   * The visitor ticked "Also check what AI assistants cite for my brand" (PRD-08, D-174 3a). Absent: the scan is
+   * exactly as before. A submit with it is never served from the same-URL reuse window (D-184).
+   */
+  impostor?: ImpostorRequest;
 }
 
 export interface ScanServiceDeps {
   crawl?: Pick<CrawlOptions, "guard" | "render" | "renderer">;
   model?: FixListModel | null;
+  /** The impostor check (PRD-08). Absent → a check that has no engine, so a ticked box reads "not available". */
+  impostor?: ImpostorService;
   queueLimit?: number;
   /** Hourly limits, same-URL reuse and the deadline (PRD-03). Absent → no hourly limit, no reuse, the default deadline. */
   limits?: ScanLimits;
@@ -84,7 +93,7 @@ export class ScanService {
       throw e;
     }
     const limits = opts.operator ? {} : (this.deps.limits ?? {});
-    const reuseMs = limits.reuseWindowMs ?? 0;
+    const reuseMs = opts.impostor ? 0 : (limits.reuseWindowMs ?? 0);
     for (;;) {
       const hit = reuseMs > 0 ? this.recent.get(url) : undefined;
       if (!hit || this.now() - hit.at >= reuseMs) break;
@@ -121,7 +130,7 @@ export class ScanService {
     }
     entry.scanId = id;
     this.chain = this.chain
-      .then(() => this.run(id, url))
+      .then(() => this.run(id, url, opts.impostor, client))
       .catch((e: unknown) => this.log(`crawlspace: scan ${id} ended with an error nothing handled`, e)) // keeps the queue alive
       .finally(() => {
       this.pending--;
@@ -160,7 +169,7 @@ export class ScanService {
    * queue moves on. The crawl itself cannot be cancelled from here; it runs out on its own timeouts (about 6 minutes
    * at worst) and whatever it returns after the deadline is dropped.
    */
-  private async run(id: string, url: string): Promise<void> {
+  private async run(id: string, url: string, impostorReq?: ImpostorRequest, client = SHARED): Promise<void> {
     const deadlineMs = this.deps.limits?.deadlineMs ?? SCAN_DEADLINE_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let late = false;
@@ -170,14 +179,24 @@ export class ScanService {
     const work = (async () => {
       await this.store.markRunning(id);
       // Production has no `deps.scan`: the one scanner, scanUrl, as for the CLI (tests/unit/single-path.test.ts)
-      const { card, report } = this.deps.scan ? await this.deps.scan(url, { ...(this.deps.crawl ?? {}) }) : await scanUrl(url, { ...(this.deps.crawl ?? {}) });
+      const { card, report, snapshot } = this.deps.scan ? await this.deps.scan(url, { ...(this.deps.crawl ?? {}) }) : await scanUrl(url, { ...(this.deps.crawl ?? {}) });
       // Clipped before the fix list is written, so templates and the model prompt are built from bounded evidence
       // (requirement 6); the scores are final by now and are not recomputed.
       const clipped = clipScorecard(card);
       if (late) return "late" as const; // stopped at its deadline: no model call for a result that will be dropped
       const fixList = await generateFixList(clipped, { model: this.deps.model ?? null });
       if (late) return "late" as const;
-      await this.store.markDone(id, clipped, fixList, summariseCrawl(report));
+      // The impostor check never changes the score (D-174 2a) and never fails the scan
+      let impostor = null;
+      if (impostorReq && snapshot) {
+        try {
+          impostor = await (this.deps.impostor ?? NO_ENGINES).run(impostorReq, snapshot, client);
+        } catch (e) {
+          this.log(`crawlspace: the impostor check of scan ${id} failed`, e);
+        }
+      }
+      if (late) return "late" as const;
+      await this.store.markDone(id, clipped, fixList, summariseCrawl(report), impostor);
       return "done" as const;
     })();
     try {
@@ -226,6 +245,8 @@ export class ScanService {
   }
 }
 
+const NO_ENGINES = new ImpostorService([]);
+
 const KEY = Symbol.for("crawlspace.scanService");
 type Holder = { [KEY]?: Promise<ScanService> };
 
@@ -239,6 +260,8 @@ export function resolveDeps(): ScanServiceDeps {
     crawl: injected?.crawl ? { guard: injected.crawl.guard } : {},
     model: injected && "model" in injected ? (injected.model ?? null) : modelFromEnv(),
     limits: injected?.scanLimits ?? PRODUCTION_SCAN_LIMITS,
+    // Engines only with a key (D-174: none on Render); the e2e harness injects recorded ones in process (D-27)
+    impostor: new ImpostorService(injected?.impostorEngines ?? enginesFromEnv(), injected?.impostorLimits ?? PRODUCTION_IMPOSTOR_LIMITS, { log: (m, c) => console.error(m, c) }),
   };
 }
 

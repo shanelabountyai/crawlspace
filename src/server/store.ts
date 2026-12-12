@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 import type { CrawlReport } from "@/lib/crawl";
 import type { FixList } from "@/lib/fixlist";
+import { classifyRecord, IMPOSTOR_STATUSES, type FlaggedHost, type ImpostorFindings, type ImpostorRecord } from "@/lib/impostor";
 import { publicReason, publicScanError } from "@/lib/report/words";
 import type { Scorecard } from "@/lib/scan";
 import type { Db } from "./db";
-import { EVIDENCE_DETAIL_MAX_CHARS, EVIDENCE_ITEMS_MAX_PER_CHECK, FIX_TEXT_MAX_CHARS } from "./limits";
+import { EVIDENCE_DETAIL_MAX_CHARS, EVIDENCE_ITEMS_MAX_PER_CHECK, FIX_TEXT_MAX_CHARS, IMPOSTOR_ANSWER_MAX_CHARS, IMPOSTOR_CITATIONS_MAX } from "./limits";
 
 export const SCAN_STATUSES = ["queued", "running", "done", "failed"] as const;
 export type ScanStatus = (typeof SCAN_STATUSES)[number];
@@ -30,6 +31,45 @@ export interface ReportView {
   scorecard: Scorecard;
   fixList: FixList;
   crawl: CrawlSummary;
+  /**
+   * The impostor check (PRD-08), classified on read. Absent: not run (the box was not ticked, or the report was stored
+   * before the check existed). Only the count and the first flagged host are here; every flagged host and the full
+   * question-by-question log go only into the PDF, behind the gate (requirement 11, D-183).
+   */
+  impostor?: ImpostorSummary;
+}
+
+/** The public part of the impostor findings (requirement 11). */
+export type ImpostorSummary = Omit<ImpostorFindings, "flagged"> & { flaggedCount: number; first: FlaggedHost | null };
+
+export function summariseImpostor(f: ImpostorFindings): ImpostorSummary {
+  const { flagged, ...rest } = f;
+  const first = flagged[0];
+  return { ...rest, flaggedCount: flagged.length, first: first ? { ...first, evidence: first.evidence.slice(0, 1) } : null };
+}
+
+/** A stored impostor record, or null when the field is absent or unreadable (read as "not run"). */
+export function readImpostor(value: unknown): ImpostorRecord | null {
+  const r = value as Partial<ImpostorRecord> | null | undefined;
+  if (!r || typeof r !== "object" || r.version !== 1 || !IMPOSTOR_STATUSES.includes(r.status as never)) return null;
+  if (typeof r.brand !== "string" || !Array.isArray(r.ownedDomains) || !Array.isArray(r.answers)) return null;
+  return r as ImpostorRecord;
+}
+
+/** Bound what the check can put in the database (as PRD-03 requirement 6): answer text, citations, every free text. */
+export function clipImpostor(r: ImpostorRecord): ImpostorRecord {
+  const max = EVIDENCE_DETAIL_MAX_CHARS;
+  return {
+    ...r,
+    brand: clipText(r.brand, 200),
+    ownedDomains: r.ownedDomains.slice(0, 6).map((d) => clipText(d, 253)),
+    answers: r.answers.slice(0, 200).map((a) => ({
+      ...a,
+      question: clipText(a.question, max),
+      text: clipText(a.text, IMPOSTOR_ANSWER_MAX_CHARS),
+      citations: a.citations.slice(0, IMPOSTOR_CITATIONS_MAX).map((c) => clipText(c, max)),
+    })),
+  };
 }
 
 export interface ScanView {
@@ -163,7 +203,11 @@ export class ScanStore {
   }
 
   /** Everything is clipped here, whoever calls (PRD-03 requirement 6); the score columns are copied from the scorecard as computed. */
-  async markDone(id: string, card: Scorecard, fixList: FixList, crawl: CrawlSummary): Promise<void> {
+  /**
+   * The impostor record, when there is one, is stored inside the crawl column's JSON under `impostor` (D-182): no
+   * migration, and retention empties it with the rest of the report.
+   */
+  async markDone(id: string, card: Scorecard, fixList: FixList, crawl: CrawlSummary, impostor?: ImpostorRecord | null): Promise<void> {
     const report = {
       finalUrl: card.url,
       siteType: card.siteType,
@@ -171,7 +215,7 @@ export class ScanStore {
       overall: card.overall,
       scorecard: JSON.stringify(clipScorecard(card)),
       fixList: JSON.stringify(clipFixList(fixList)),
-      crawl: JSON.stringify(clipCrawl(crawl)),
+      crawl: JSON.stringify({ ...clipCrawl(crawl), ...(impostor ? { impostor: clipImpostor(impostor) } : {}) }),
     };
     await this.db.$transaction([
       this.db.report.upsert({ where: { scanId: id }, create: { scanId: id, ...report }, update: report }),
@@ -214,11 +258,19 @@ export class ScanStore {
     }
   }
 
+  /** The full stored impostor record (PDF and operator rerun only; the public view has the summary). */
+  impostorRecord(id: string): Promise<ImpostorRecord | null> {
+    return impostorRecordOf(this.db, id);
+  }
+
   async get(id: string): Promise<ScanView | null> {
     if (!SCAN_ID_RE.test(id)) return null;
     const s = await this.db.scan.findUnique({ where: { id }, include: { report: true } });
     if (!s) return null;
     const expired = !!s.report && s.report.scorecard === "";
+    const stored = s.report && !expired ? (JSON.parse(s.report.crawl) as CrawlSummary & { impostor?: unknown }) : null;
+    const { impostor: rawImpostor, ...crawl } = stored ?? { impostor: undefined };
+    const record = readImpostor(rawImpostor);
     const iso = (d: Date | null) => (d ? d.toISOString() : null);
     return {
       id: s.id,
@@ -237,10 +289,23 @@ export class ScanStore {
             overall: s.report.overall,
             scorecard: JSON.parse(s.report.scorecard) as Scorecard,
             fixList: JSON.parse(s.report.fixList) as FixList,
-            crawl: clipCrawl(JSON.parse(s.report.crawl) as CrawlSummary), // rows stored before PRD-03 may hold raw error tails
+            crawl: clipCrawl(crawl as CrawlSummary), // rows stored before PRD-03 may hold raw error tails
+            ...(record ? { impostor: summariseImpostor(classifyRecord(record)) } : {}),
           }
         : null,
     };
+  }
+}
+
+/** The stored impostor record of a finished scan (the PDF and the operator's rerun), or null. */
+export async function impostorRecordOf(db: Db, id: string): Promise<ImpostorRecord | null> {
+  if (!SCAN_ID_RE.test(id)) return null;
+  const r = await db.report.findUnique({ where: { scanId: id }, select: { crawl: true } });
+  if (!r || !r.crawl) return null;
+  try {
+    return readImpostor((JSON.parse(r.crawl) as { impostor?: unknown }).impostor);
+  } catch {
+    return null;
   }
 }
 

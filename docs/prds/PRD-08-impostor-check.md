@@ -1,6 +1,8 @@
 # PRD-08 — Impostor check (AI answers citing look-alike sites)
 
-Status: **Proposed** (2026-12-09, chat session; D-173). Nothing built. Source: Shane heard at a Scrunch (now Sitecore) webinar on 2026-12-09
+Status: **Built** (2026-12-12, scheduled overnight run, branch `prd-08/impostor-check`, D-176 to D-188). Not deployed. Built on recorded answers only; one live adapter (Perplexity, env-gated, never called here, D-179); OpenAI and Gemini adapters left out (D-179). The wording is proposed for Shane to edit, and a legal read is advised before deploy. Proposed 2026-12-09, chat session (D-173). Nothing else in this PRD was changed by the build.
+
+Source: Shane heard at a Scrunch (now Sitecore) webinar on 2026-12-09
 that AI assistants cite impostor sites for about 17% of Fortune 500 companies, and asked if there was a tool in it. His calls in chat:
 **serve regional and mid-market brands first, and build it as a lead-gen add-on to Crawlspace** (D-173).
 Section 7 questions 1 to 4 answered 2026-12-09 (D-174): recorded answers and Mac-only live runs, a separate section with no score change, an opt-in box, no DNS sweep in v1. Question 5 answered 2026-12-11 (D-175): 8 prompts, the PDF gate's caps, a 24-hour cache. Ready to build.

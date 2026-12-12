@@ -92,3 +92,12 @@ export function fixtureRoutes(name: string, base: string): Routes {
   res("llms", "/llms.txt", "text/plain");
   return routes;
 }
+
+/** The invented brand of the impostor check (PRD-08 requirement 12): a one-page site at brindlewood.test, not a scoring fixture. */
+export function brindlewoodRoutes(): Routes {
+  const dir = join(process.cwd(), "fixtures/impostor/brindlewood-site");
+  return {
+    "/robots.txt": { type: "text/plain", body: readFileSync(join(dir, "robots.txt"), "utf8") },
+    "/": { body: readFileSync(join(dir, "index.html"), "utf8") },
+  };
+}

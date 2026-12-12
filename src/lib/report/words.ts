@@ -205,6 +205,8 @@ export const URL_ERRORS = {
   "scan-refused": "We only scan public websites at http:// or https:// addresses, so we didn't connect to that one.",
   "scan-busy": "The scanner is busy; try again in a minute.",
   "scan-hourly": "The scanner has reached its hourly limit for new scans; try again later.",
+  "scan-brand": "Enter a brand name of up to 100 characters, or leave it blank.",
+  "scan-domains": "Enter up to 5 extra domains, like yourbrand.co.uk, separated by commas.",
   failed: "Something went wrong; try again.",
 } as const;
 export type UrlErrorCode = keyof typeof URL_ERRORS;
@@ -340,9 +342,93 @@ export function publicScanError(stored: string | null): string | null {
 }
 
 export function scanErrorCode(status: number, message: string): UrlErrorCode {
+  if (message === IMPOSTOR_FORM_TEXT.brandError) return "scan-brand";
+  if (message === IMPOSTOR_FORM_TEXT.domainsError) return "scan-domains";
   if (status === 429) return message === SCAN_LIMIT_TEXT.hourly ? "scan-hourly" : "scan-busy";
   if (/^refused:/i.test(message)) return "scan-refused";
   if (/too long/i.test(message)) return "scan-long";
   if (/enter a website address/i.test(message)) return "scan-empty";
   return "failed";
 }
+
+/**
+ * The impostor check's opt-in on the scan form (PRD-08, D-174 3a). Proposed wording; Shane edits before deploy.
+ */
+export const IMPOSTOR_FORM_TEXT = {
+  optIn: "Also check what AI assistants cite for my brand",
+  optInHint: (questions: number) =>
+    `Optional. We ask AI assistants ${questions} questions customers ask about your brand, such as how to get a refund or log in, and list any cited site that is not on your list of domains.`,
+  brandLabel: "Brand name (optional)",
+  brandHint: "Leave blank to use the name on your home page.",
+  domainsLabel: "Your other domains (optional, up to 5)",
+  domainsHint: "Separate them with commas, like yourbrand.co.uk, yourbrand-shop.com. The domain you scan is always on the list.",
+  brandError: "enter a brand name of up to 100 characters, or leave it blank",
+  domainsError: "enter up to 5 extra domains, like yourbrand.co.uk, separated by commas",
+} as const;
+
+const listOf = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+/**
+ * The impostor check's section on the report page and in the PDF (PRD-08 requirements 6 to 8 and 11). No verdict
+ * words about a named domain: a flagged host is "a site not on your list of domains, cited as a source for {brand}".
+ * Proposed wording; Shane edits, and a legal read is advised before deploy (PRD-08 section 8).
+ */
+export const IMPOSTOR_TEXT = {
+  heading: (brand: string) => `What AI assistants cite for ${brand}`,
+  brandUsed: (brand: string, source: string) => `Brand name used: ${brand} (${IMPOSTOR_BRAND_SOURCE[source] ?? source}).`,
+  ownedList: (domains: string[]) => `Your list of domains: ${domains.join(", ")}.`,
+  notAvailable: "This check is not available right now: no AI assistant is connected to Crawlspace. The rest of this report is not affected.",
+  limited: "This check was not run: it has reached its limit for this hour. Scan again later to run it. The rest of this report is not affected.",
+  asked: (engines: string[], perEngine: number, when: string) =>
+    `We asked ${listOf(engines)} ${countOf(perEngine, "question", "questions")}${engines.length > 1 ? " each" : ""} that customers ask, such as how to get a refund or log in, on ${when}.`,
+  reused: {
+    cache: "These answers were given to an earlier check of the same brand in the last 24 hours, so the assistants were not asked again.",
+    rerun: "These are the answers stored with the original scan; the assistants were not asked again.",
+  } as Record<string, string>,
+  failed: (n: number) => `${countOf(n, "question", "questions")} got no answer.`,
+  noneFlagged: "None of the sites they cited resembled your brand or your domains without being on your list.",
+  flaggedCount: (n: number) =>
+    n === 1
+      ? "1 cited site is not on your list of domains and its address resembles your brand or one of your domains."
+      : `${n} cited sites are not on your list of domains and their addresses resemble your brand or one of your domains.`,
+  /** Requirement 6, word for word. */
+  flaggedLabel: (brand: string) => `a site not on your list of domains, cited as a source for ${brand}`,
+  firstHeading: "The first one",
+  assistant: "Assistant",
+  question: "Question",
+  askedAt: "Asked",
+  cited: "Cited URL",
+  clip: "From the answer",
+  whyFlagged: "Why it is listed",
+  rule: {
+    "contains-brand": "its domain contains your brand name or one of your domain names",
+    "other-suffix": "it is one of your domain names under another ending",
+    "edit-distance": "its domain is one or two letters away from one of your domain names",
+    hyphen: "it is one of your domain names with a hyphen added or removed",
+    "free-hosting-path": "it is a page on a free hosting site whose address names your brand",
+  } as Record<string, string>,
+  caveat:
+    "We did not visit these sites or check who owns them. Some may be yours, a partner's or a reseller's. Answers change from run to run, and an assistant's API may answer differently from its app, so this is one sample.",
+  todoHeading: "What to do",
+  todo: [
+    "Check each address letter by letter. If it is yours, add it to your list of domains next time you scan.",
+    "If it is not yours, ask your registrar, or the registrar of that domain, for an abuse review.",
+    "Consider registering the obvious look-alikes of your own domain.",
+    "Publish your official addresses for login, refunds and support on your own site, and list them in llms.txt and in your Organization structured data (sameAs), which Crawlspace already checks.",
+  ],
+  todoLimit: "These steps make your own addresses easier to find. They do not guarantee that AI assistants stop citing other sites.",
+  pdfPointer: "Every listed site and the full log of questions and answers are in the PDF.",
+  pdfFlaggedHeading: "Sites not on your list of domains",
+  pdfLogHeading: "Every question asked",
+  sources: "Sources",
+  pdfNoCitations: "no sources cited",
+  verdict: { owned: "on your list", "look-alike": "not on your list; resembles your brand or domains", other: "other site" } as Record<string, string>,
+} as const;
+
+export const IMPOSTOR_BRAND_SOURCE: Record<string, string> = {
+  visitor: "as you entered it",
+  jsonld: "from your Organization structured data",
+  og: "from your og:site_name tag",
+  title: "from your home page title",
+  domain: "from your domain name",
+};

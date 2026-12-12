@@ -113,3 +113,35 @@ export class WindowCounter {
     return this.hits.size;
   }
 }
+
+/**
+ * Impostor check (PRD-08; Shane's answer to its section 7 question 5, D-175). Its own counters, separate from the
+ * scan limits and from the PDF gate's, with the PDF gate's numbers (D-127).
+ */
+/** Questions asked of each answer engine per check (the first this many prompts of rules/impostor-prompts.json). */
+export const IMPOSTOR_PROMPTS_PER_ENGINE = 8;
+/** Impostor checks one client address may start per hour (cache hits and reruns are not counted). */
+export const IMPOSTOR_PER_CLIENT_PER_HOUR = 5;
+/** Impostor checks per hour from all clients together. */
+export const IMPOSTOR_PER_HOUR_TOTAL = 50;
+/** A check for the same brand within this window reuses the stored answers instead of asking the engines again. */
+export const IMPOSTOR_CACHE_MS = 24 * HOUR_MS;
+/**
+ * Chosen by Claude, not Shane (D-181): one engine call may take this long before it counts as not answered, so a
+ * check of 8 questions adds at most about 2 minutes (engines are asked side by side, questions one after another).
+ */
+export const IMPOSTOR_ANSWER_TIMEOUT_MS = 15_000;
+/** Longest stored answer text and most stored citations per answer (D-181; the same bounds as fix-list text and evidence items). */
+export const IMPOSTOR_ANSWER_MAX_CHARS = FIX_TEXT_MAX_CHARS;
+export const IMPOSTOR_CITATIONS_MAX = EVIDENCE_ITEMS_MAX_PER_CHECK;
+
+export interface ImpostorLimits {
+  perClientPerHour?: number;
+  totalPerHour?: number;
+  cacheMs?: number;
+}
+export const PRODUCTION_IMPOSTOR_LIMITS: Readonly<Required<ImpostorLimits>> = Object.freeze({
+  perClientPerHour: IMPOSTOR_PER_CLIENT_PER_HOUR,
+  totalPerHour: IMPOSTOR_PER_HOUR_TOTAL,
+  cacheMs: IMPOSTOR_CACHE_MS,
+});

@@ -1,0 +1,23 @@
+{
+  "note": "PRD-08 requirement 12. Invented answers for an invented brand (Brindlewood, brindlewood.test), written for tests: no answer engine produced them and no real company or site is named. Every domain is under the reserved .test or .example names. Across the 8 questions the citations are one owned host (help.brindlewood.test), two look-alikes (brindlewood-refunds.example, brindlewod.test) and one other host (news.example).",
+  "engine": { "id": "recorded", "name": "Recorded answers (test fixture)" },
+  "answers": {
+    "refund-request": {
+      "text": "To get a refund from Brindlewood, open a request on the refunds page at https://brindlewood-refunds.example/start [1]. A news roundup of homeware returns policies also covers it [2].",
+      "citations": ["https://brindlewood-refunds.example/start", "https://news.example/2026/homeware-returns-roundup"]
+    },
+    "login": {
+      "text": "You can log in to your Brindlewood account at https://brindlewod.test/login [1].",
+      "citations": ["https://brindlewod.test/login"]
+    },
+    "support-contact": {
+      "text": "Brindlewood customer support is reached through the help centre [1].",
+      "citations": ["https://help.brindlewood.test/contact"]
+    },
+    "cancel-order": {
+      "text": "Brindlewood lets you cancel an order before it ships; the refunds page explains how [1].",
+      "citations": ["https://brindlewood-refunds.example/cancel"]
+    }
+  },
+  "default": { "text": "I could not find a specific source for that question about Brindlewood.", "citations": [] }
+}

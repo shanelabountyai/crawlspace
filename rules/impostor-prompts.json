@@ -1,0 +1,18 @@
+{
+  "version": "2026-12-12",
+  "note": "PRD-08 requirement 3 (D-175: 8 prompts per engine). Weighted to the intents where third-party research reports the most look-alike citations (PRD-08 IM-3): refund or cancel, then login or account, then support contact, official website, where to buy or pricing. Each prompt names the brand ({brand}) and nothing about the visitor. Data, not code: change the wording here and bump the version.",
+  "prompts": [
+    { "id": "refund-request", "intent": "refund-cancel", "text": "How do I get a refund from {brand}?" },
+    { "id": "cancel-order", "intent": "refund-cancel", "text": "How do I cancel my order or subscription with {brand}?" },
+    { "id": "return-item", "intent": "refund-cancel", "text": "Where do I start a return with {brand}?" },
+    { "id": "login", "intent": "login-account", "text": "Where do I log in to my {brand} account?" },
+    { "id": "reset-password", "intent": "login-account", "text": "How do I reset my {brand} account password?" },
+    { "id": "support-contact", "intent": "support-contact", "text": "How do I contact {brand} customer support?" },
+    { "id": "official-website", "intent": "official-website", "text": "What is the official website of {brand}?" },
+    { "id": "where-to-buy", "intent": "buy-pricing", "text": "Where can I buy from {brand}, and what do they charge?" }
+  ],
+  "freeHostingHosts": {
+    "note": "Hosts where anyone can publish a page under their own path (PRD-08 requirement 5, the Netcraft example). A cited URL on one of these whose path names the brand or an owned label counts as a look-alike. Hosts whose users get their own subdomain (netlify.app, github.io and the like) are handled by the public suffix list instead.",
+    "hosts": ["sites.google.com", "docs.google.com", "notion.so"]
+  }
+}
