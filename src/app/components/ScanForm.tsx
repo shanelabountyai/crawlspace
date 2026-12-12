@@ -11,7 +11,7 @@ import { withBasePath } from "@/lib/base-path";
  * Scan form (Form.dc.html, PhoneForm.dc.html). Posts natively without JS; with JS shows refusals in place.
  * `initialUrl` prefills the field where scanning the same site again is the next step (expired report, PRD-03).
  */
-export function ScanForm({ initialError, initialUrl }: { initialError?: string | null; initialUrl?: string }) {
+export function ScanForm({ initialError, initialUrl, brandCheck = false }: { initialError?: string | null; initialUrl?: string; /** Offer the opt-in: only when an answer engine is configured (D-190). */ brandCheck?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +69,9 @@ export function ScanForm({ initialError, initialUrl }: { initialError?: string |
           </button>
         </div>
       </div>
-      {/* Unticked by default (D-174 3a). The two optional fields show when the box is ticked, by CSS (:has), so this works without JavaScript too. */}
+      {/* Unticked by default (D-174 3a). The two optional fields show when the box is ticked, by CSS (:has), so this works without JavaScript too.
+          Not offered at all when no answer engine is configured: the box would only ever answer "not available" (D-190). */}
+      {brandCheck ? (
       <fieldset className="impostor-opt" data-testid="impostor-opt">
         <legend className="sr-only">{IMPOSTOR_FORM_TEXT.optIn}</legend>
         <label className="impostor-check" htmlFor="impostor">
@@ -100,6 +102,7 @@ export function ScanForm({ initialError, initialUrl }: { initialError?: string |
           </div>
         </div>
       </fieldset>
+      ) : null}
       {msg ? (
         <div className="callout bad form-error" id="scan-error">
           <span className="callout-glyph" aria-hidden="true">

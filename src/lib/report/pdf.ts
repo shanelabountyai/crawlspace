@@ -7,7 +7,7 @@ import { EVIDENCE_DETAIL_MAX_CHARS } from "@/server/limits"; // numbers only, no
 import { BRAND } from "./brand";
 import { formatScore, gradeTone, letterFor, type Tone } from "./grade";
 import { LIGHT_TOKENS } from "./tokens";
-import { enteredDeepPath, FIX_SOURCE_TEXT, formatWhen, IMPOSTOR_TEXT, REPORT_TEXT, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "./words";
+import { enteredDeepPath, FIX_SOURCE_TEXT, formatWhen, impostorOutcome, IMPOSTOR_TEXT, REPORT_TEXT, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "./words";
 
 /**
  * PDF export of a stored report (D-37): pdf-lib with the standard Helvetica fonts, drawn from the same data the
@@ -339,7 +339,7 @@ function drawImpostor(w: Writer, record: ImpostorRecord) {
   }
   const perEngine = f.engines.length ? Math.round(f.questions / f.engines.length) : 0;
   w.text([T.asked(f.engines, perEngine, formatWhen(f.ranAt)), f.failed ? T.failed(f.failed) : "", f.reusedFrom ? T.reused[f.reusedFrom] : ""].filter(Boolean).join(" "));
-  w.text(f.flagged.length === 0 ? T.noneFlagged : T.flaggedCount(f.flagged.length), { bold: true, gap: 6 });
+  w.text(impostorOutcome({ answered: f.answered, counts: f.counts, flaggedCount: f.flagged.length }), { bold: true, gap: 6 });
   if (f.flagged.length) {
     w.text(T.pdfFlaggedHeading, { size: 11, bold: true, gap: 4 });
     f.flagged.forEach((h, i) => {

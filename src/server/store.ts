@@ -34,9 +34,11 @@ export interface ReportView {
   /**
    * The impostor check (PRD-08), classified on read. Absent: not run (the box was not ticked, or the report was stored
    * before the check existed). Only the count and the first flagged host are here; every flagged host and the full
-   * question-by-question log go only into the PDF, behind the gate (requirement 11, D-183).
+   * question-by-question log go only into the PDF, behind the gate (requirement 11, D-183). The public name is
+   * `citedSites`: this view is served as JSON, and a key called "impostor" over a named host would read as a verdict
+   * (requirement 6; review 2026-12-12, D-194).
    */
-  impostor?: ImpostorSummary;
+  citedSites?: ImpostorSummary;
 }
 
 /** The public part of the impostor findings (requirement 11). */
@@ -290,7 +292,7 @@ export class ScanStore {
             scorecard: JSON.parse(s.report.scorecard) as Scorecard,
             fixList: JSON.parse(s.report.fixList) as FixList,
             crawl: clipCrawl(crawl as CrawlSummary), // rows stored before PRD-03 may hold raw error tails
-            ...(record ? { impostor: summariseImpostor(classifyRecord(record)) } : {}),
+            ...(record ? { citedSites: summariseImpostor(classifyRecord(record)) } : {}),
           }
         : null,
     };

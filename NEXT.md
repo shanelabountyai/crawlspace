@@ -1,5 +1,48 @@
 # Crawlspace — next
 
+## PRD-08 post-merge review and fixes (scheduled run, 2026-12-12, branch `fix/prd-08-review-2026-12-12`)
+
+- **Why:** PR #33 was merged by the overnight run on green CI with no independent review. This run reviewed it with
+  five fresh lens agents (correctness, security, honesty and legal wording, data and privacy, product and
+  accessibility) and a product-owner pass. Report: `docs/reviews/prd-08-postmerge-2026-12-12.md`.
+- **Verdict on `main` 575505b: do not deploy as is.** The form offers the check to everyone, production has no engine
+  (D-174), so a ticked scan only answers "not available", and ticking the box skipped the 10-minute same-address
+  window (D-129).
+- **Found:** 8 MUST-FIX, 20 SHOULD-FIX, 11 NICE. **Fixed here:** all 8 MUST-FIX and 9 SHOULD-FIX.
+  - MF-1 the same-brand cache could hand one brand's or one site's answers to another (D-189).
+  - MF-2 the box is offered only when an engine is configured; MF-3 the same-address window holds when none is (D-190).
+  - MF-4 the public JSON key is `citedSites` and the section's markup says `cited-`, not "impostor" (D-194).
+  - MF-5 a run with no answers or no sources no longer reads as a clean result; MF-6 the false "already checks
+    sameAs" sentence is corrected (D-193).
+  - MF-7 a generic title ("Home | …") is not used as the brand (D-191); MF-8 the entered address's domain is owned
+    when the home page redirects to another domain (D-189).
+  - Cheap ones: shared-hosting pages named as pages (D-192); only http(s) URLs have a host; trailing dots; invisible
+    characters removed from the brand; a partly failed panel is not cached; a rerun does not carry answers past 90
+    days; the `:has` fallback; long-text wrapping; tests for retention, score equality and verdict words.
+- **Decided:** D-189 to D-195 (Claude's calls; each is Shane's to change).
+- **Not changed:** scoring, checks, weights, bands, every `expected.json`, `render.yaml`, the `Dockerfile`, the
+  schema, dependencies. No test deleted, skipped or weakened (existing tests were edited only to follow the renamed
+  public key and test ids). No live engine call.
+- **Gate (cloud sandbox):** `npm ci` exit 0 (Prisma schema-engine stub, D-99); lint 0 errors; typecheck 0 errors;
+  `npm test` 915/915 in 50 files (24 new; 21 of them fail on 575505b); `npm run build` exit 0; `npm run e2e` 50/50;
+  base-path build exit 0 and `npm run e2e:base-path` 6/6. The default e2e run was made before one last move of
+  `brandCheckAvailable()` from `scan-service.ts` to `answer-engines.ts` (a unit test forbids the example page from
+  importing `scan-service`); lint, typecheck, `npm test` and the base-path e2e ran after it, and CI runs the default
+  e2e on the pushed head. A first base-path run without the base-path build failed 5 of 6 (operator error, not a
+  product failure). `scripts/check-migrations.sh` and the Docker job were not run here (no schema change; D-26,
+  D-71); CI is the gate for those.
+- **Left open (review section 4), each needs Shane:** the wording proposals (review section 6, none applied); a daily
+  or monthly ceiling on engine calls before any key is set; the classifier's rules for subdomain-style and IDN
+  look-alikes and the edit-distance numbers (D-180); field-error UX; a shared host becoming "owned"; a budget for the
+  check inside the scan queue; the live adapter's unverified shape; what a brand name may contain; the PDF pointer;
+  the `impostor` form field name; disclosure of what is stored and shown.
+
+**Your hand steps:** (1) read the review and the draft PR, and merge it if you agree (production repo: this run did
+not merge); (2) edit the wording (`src/lib/report/words.ts`, proposals in review section 6) and get the legal read;
+(3) the Mac-only live run and the vendor-terms read from the entry below still stand; (4) deploy by hand only after
+the merge. With no key on Render the box is not shown, so a deploy changes nothing visible until a key exists.
+**Next item:** none queued.
+
 ## PRD-08 built: impostor check (scheduled overnight run, 2026-12-12, branch `prd-08/impostor-check`)
 
 - **Built:** an unticked opt-in on the scan form, "Also check what AI assistants cite for my brand", with an optional

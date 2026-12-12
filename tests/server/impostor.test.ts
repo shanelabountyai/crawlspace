@@ -49,7 +49,7 @@ describe("impostor check through the scan service (PRD-08)", () => {
     const s = store();
     const svc = new ScanService(s, { crawl: { guard: testGuard }, impostor: new ImpostorService([engine]) });
     const { id, view } = await scan(svc);
-    expect(view.report!.impostor).toBeUndefined();
+    expect(view.report!.citedSites).toBeUndefined();
     expect(engine.asked).toHaveLength(0);
     expect(await s.impostorRecord(id)).toBeNull();
     const row = await dbs[dbs.length - 1]!.report.findUnique({ where: { scanId: id } });
@@ -59,7 +59,7 @@ describe("impostor check through the scan service (PRD-08)", () => {
   it("no engine key: the section says the check is not available and the score is the same as an unticked scan", async () => {
     const plain = await scan(new ScanService(store(), { crawl: { guard: testGuard } }));
     const ticked = await scan(new ScanService(store(), { crawl: { guard: testGuard } }), { impostor: { brand: null, extraDomains: [] } });
-    const imp = ticked.view.report!.impostor!;
+    const imp = ticked.view.report!.citedSites!;
     expect(imp.status).toBe("unavailable");
     expect(imp.questions).toBe(0);
     expect(ticked.view.report!.overall).toBe(plain.view.report!.overall);
@@ -77,14 +77,18 @@ describe("impostor check through the scan service (PRD-08)", () => {
     const svc = new ScanService(s, { crawl: { guard: testGuard }, impostor: new ImpostorService([engine]) });
     const { id, view } = await scan(svc, { impostor: { brand: null, extraDomains: ["brindlewood.de"] } });
     expect(engine.asked).toHaveLength(8);
-    const imp = view.report!.impostor!;
+    const imp = view.report!.citedSites!;
     expect(imp).toMatchObject({ status: "done", brand: "Brindlewood", brandSource: "jsonld", ownedDomains: ["brindlewood.test", "brindlewood.de"], flaggedCount: 2 });
     expect(imp.counts).toEqual({ owned: 1, "look-alike": 2, other: 1 });
     expect(imp.first!.host).toBe("brindlewood-refunds.example");
     expect(imp.first!.evidence).toHaveLength(1);
     // requirement 11: the second host and the full log are not in the public view (the JSON API serves this view)
     expect(JSON.stringify(view)).not.toContain("brindlewod.test");
-    expect(JSON.stringify(imp)).not.toMatch(VERDICT_WORDS); // the section's data (the key name "impostor" is code, not shown)
+    expect(JSON.stringify(imp)).not.toMatch(VERDICT_WORDS);
+    // review 2026-12-12 (D-194): the public JSON view, keys included, has no verdict word over a named host
+    expect(Object.keys(view.report!)).toContain("citedSites");
+    expect(Object.keys(view.report!)).not.toContain("impostor");
+    expect(JSON.stringify({ ...view.report!, scorecard: undefined, fixList: undefined })).not.toMatch(VERDICT_WORDS);
 
     const record = (await s.impostorRecord(id))!;
     expect(record.answers).toHaveLength(8);
@@ -110,8 +114,8 @@ describe("impostor check through the scan service (PRD-08)", () => {
     const record = (await s.impostorRecord(first.id))!;
     const again = await scan(svc, { operator: true, impostor: { rerunOf: record } });
     expect(engine.asked.length).toBe(before); // no engine call
-    const a = first.view.report!.impostor!;
-    const b = again.view.report!.impostor!;
+    const a = first.view.report!.citedSites!;
+    const b = again.view.report!.citedSites!;
     expect(b.reusedFrom).toBe("rerun");
     expect({ ...b, reusedFrom: undefined }).toEqual({ ...a, reusedFrom: undefined });
     expect((await s.impostorRecord(again.id))!.answers).toEqual(record.answers);
@@ -127,7 +131,7 @@ describe("impostor check through the scan service (PRD-08)", () => {
     now += IMPOSTOR_CACHE_MS - 1;
     const cached = await scan(svc, { impostor: { brand: null, extraDomains: [] } });
     expect(engine.asked).toHaveLength(8);
-    expect(cached.view.report!.impostor).toMatchObject({ reusedFrom: "cache", flaggedCount: 2, ranAt: "2026-12-12T10:00:00.000Z" });
+    expect(cached.view.report!.citedSites).toMatchObject({ reusedFrom: "cache", flaggedCount: 2, ranAt: "2026-12-12T10:00:00.000Z" });
     now += 1;
     await scan(svc, { impostor: { brand: null, extraDomains: [] } });
     expect(engine.asked).toHaveLength(16);
@@ -138,10 +142,10 @@ describe("impostor check through the scan service (PRD-08)", () => {
     const imp = new ImpostorService([engine], { perClientPerHour: 1, totalPerHour: 2, cacheMs: 0 });
     const svc = new ScanService(store(), { crawl: { guard: testGuard }, impostor: imp });
     const req = { impostor: { brand: null, extraDomains: [] } };
-    expect((await scan(svc, { ...req, client: "a" })).view.report!.impostor!.status).toBe("done");
-    expect((await scan(svc, { ...req, client: "a" })).view.report!.impostor!.status).toBe("limited");
-    expect((await scan(svc, { ...req, client: "b" })).view.report!.impostor!.status).toBe("done");
-    expect((await scan(svc, { ...req, client: "c" })).view.report!.impostor!.status).toBe("limited"); // total of 2 reached
+    expect((await scan(svc, { ...req, client: "a" })).view.report!.citedSites!.status).toBe("done");
+    expect((await scan(svc, { ...req, client: "a" })).view.report!.citedSites!.status).toBe("limited");
+    expect((await scan(svc, { ...req, client: "b" })).view.report!.citedSites!.status).toBe("done");
+    expect((await scan(svc, { ...req, client: "c" })).view.report!.citedSites!.status).toBe("limited"); // total of 2 reached
     expect(engine.asked).toHaveLength(16);
   }, 120_000);
 
@@ -153,7 +157,7 @@ describe("impostor check through the scan service (PRD-08)", () => {
   it("an engine that fails every question: the scan finishes and the section says how many got no answer", async () => {
     const svc = new ScanService(store(), { crawl: { guard: testGuard }, impostor: new ImpostorService([RecordedEngine.failing()]), log: () => {} });
     const { view } = await scan(svc, { impostor: { brand: "Brindlewood", extraDomains: [] } });
-    expect(view.report!.impostor).toMatchObject({ status: "done", brandSource: "visitor", failed: 8, flaggedCount: 0 });
+    expect(view.report!.citedSites).toMatchObject({ status: "done", brandSource: "visitor", failed: 8, flaggedCount: 0 });
   }, 60_000);
 
   it("a stored report without the field reads as not run; a malformed one too", async () => {
@@ -163,10 +167,10 @@ describe("impostor check through the scan service (PRD-08)", () => {
     const svc = new ScanService(store(), { crawl: { guard: testGuard } });
     const { view } = await scan(svc);
     await s.markDone(id, view.report!.scorecard, view.report!.fixList, view.report!.crawl);
-    expect((await s.get(id))!.report!.impostor).toBeUndefined();
+    expect((await s.get(id))!.report!.citedSites).toBeUndefined();
     const row = await db.report.findUnique({ where: { scanId: id } });
     await db.report.update({ where: { scanId: id }, data: { crawl: JSON.stringify({ ...JSON.parse(row!.crawl), impostor: { version: 2 } }) } });
-    expect((await s.get(id))!.report!.impostor).toBeUndefined();
+    expect((await s.get(id))!.report!.citedSites).toBeUndefined();
     expect(await s.impostorRecord(id)).toBeNull();
   }, 60_000);
 });
