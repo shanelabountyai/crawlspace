@@ -7,8 +7,12 @@
   Crawlspace. PRD-08 written, Proposed. The number PRD-05 was taken, so this is PRD-08.
 - Docs only: PRD-08, D-173, PRD index row, this entry. No code, no gate run beyond CI. PR waits for Shane.
 
-**Your hand steps:** answer PRD-08 section 7 (live engines and cost, score, opt-in, fallback, limits); merge the PR.
-**Next item:** build PRD-08 once section 7 is answered (model pick at that point).
+- Shane answered section 7 questions 1 to 4 (D-174): recorded answers, live only on his Mac; separate section, score
+  unchanged; opt-in box; DNS sweep later. Question 5 (limits) open; the proposed start (8 prompts, D-127 caps, 24-hour
+  cache) stands until he changes it.
+
+**Your hand steps:** confirm or change PRD-08 question 5; merge the PR.
+**Next item:** build PRD-08 (model pick at that point).
 
 ## Live score 100 written into DEMO stop 4 (local session, 2026-12-07, branch `docs/demo-stop4-live-100`)
 

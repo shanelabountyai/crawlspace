@@ -3,7 +3,7 @@
 Status: **Proposed** (2026-12-09, chat session; D-173). Nothing built. Source: Shane heard at a Scrunch (now Sitecore) webinar on 2026-12-09
 that AI assistants cite impostor sites for about 17% of Fortune 500 companies, and asked if there was a tool in it. His calls in chat:
 **serve regional and mid-market brands first, and build it as a lead-gen add-on to Crawlspace** (D-173).
-**Scoring-adjacent and cost-bearing:** section 7 needs Shane's answers before anything is built.
+Section 7 questions 1 to 4 answered 2026-12-09 (D-174): recorded answers and Mac-only live runs, a separate section with no score change, an opt-in box, no DNS sweep in v1. Question 5 (limits) is open.
 
 ## 1. Problem and evidence
 
@@ -95,7 +95,7 @@ Cloudflare settings and secrets.
 - Rerunning a stored scan makes no engine call (asserted in a test).
 - All existing fixtures equal their `expected.json`; CS-01..CS-05, unit, e2e and base-path suites green.
 
-## 7. Questions for Shane
+## 7. Questions for Shane: 1 (a), 2 (a), 3 (a), 4 (a) answered 2026-12-09 (D-174); 5 open
 
 1. **Live engines on Render.** Each needs a new key and is billed per call; today there is no Anthropic key there, by
    your choice. (a) Build with recorded responses, and run it live only on your Mac with your keys until you have read a
