@@ -31,6 +31,7 @@
     "playwright": "1.63.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tldts": "7.6.0",
     "undici": "8.12.4",
     "zod": "^4.6.7"
   },
@@ -47,5 +48,8 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "tldts-core": "7.6.0"
   }
 }

@@ -1,5 +1,37 @@
 # Crawlspace — next
 
+## PRD-08 built: impostor check (scheduled overnight run, 2026-12-12, branch `prd-08/impostor-check`)
+
+- **Built:** an unticked opt-in on the scan form, "Also check what AI assistants cite for my brand", with an optional
+  brand name and up to 5 extra domains. Unticked, the scan is exactly as before. Ticked, the scan asks each configured
+  answer engine the 8 questions in `rules/impostor-prompts.json` about the brand and stores the raw answers and cited
+  URLs with the report. A pure classifier sorts each cited host into owned, look-alike or other (`src/lib/impostor/`).
+  The report gets a section after the PDF panel: brand and domains used, what was asked, how many cited sites are not
+  on the list and resemble the brand, the first one with its evidence, a caveat, and what to do. The PDF, behind the
+  existing gate, lists every flagged site and the full question-by-question log. No score, weight, band, check or
+  `expected.json` changed (D-174 2a).
+- **Engines:** recorded answers for tests and e2e (`fixtures/impostor/`, invented brand Brindlewood). One live adapter,
+  Perplexity's Agent API, used only when `PERPLEXITY_API_KEY` is set and never called in this run. OpenAI and Gemini
+  were left out (D-179). With no key the section says the check is not available.
+- **Limits (D-175):** 5 checks per visitor per hour, 50 in total, a 24-hour same-brand cache, separate from the scan
+  and PDF counters. The operator's rerun re-classifies the stored answers and asks no engine.
+- **New dependency:** `tldts` 7.6.0 for the public suffix list (D-178).
+- **Decided:** D-176 to D-188 (Claude's calls; each is Shane's to change).
+- **Gate (cloud sandbox, final tree):** `npm ci` exit 0 (with the Prisma schema-engine stub, D-99); lint 0 errors;
+  typecheck 0 errors; `npm test` 891/891 in 48 files (37 new); `npm run build` exit 0; `npm run e2e` 50/50 (5 new);
+  base-path build exit 0 and `npm run e2e:base-path` 6/6. `scripts/check-migrations.sh` and the Docker job were not
+  run here (no schema change; D-26, D-71); CI is the gate for those.
+- **Left open:** the wording (proposed, in `src/lib/report/words.ts`: `IMPOSTOR_FORM_TEXT`, `IMPOSTOR_TEXT`); a
+  live run; the vendors' terms on storing and showing answers; whether OpenAI or Gemini adapters are wanted (D-179);
+  the classifier guard numbers (D-180).
+
+**Your hand steps:** (1) read and edit the wording in `src/lib/report/words.ts`; (2) on your Mac only, set
+`PERPLEXITY_API_KEY`, run one scan with the box ticked, and check the section and the PDF (the adapter's response
+shape is from Perplexity's docs, not from a live call); (3) read Perplexity's terms (and OpenAI's and Google's if you
+want those adapters) on storing and showing answers; (4) get a legal read of the wording before deploy (PRD-08
+section 8); (5) deploy by hand. No key goes on Render (D-174).
+**Next item:** none queued.
+
 ## PRD-08 written: impostor check (chat session, 2026-12-09, branch `docs/prd-08-impostor-check`)
 
 - Shane asked whether AI assistants citing impostor sites (Scrunch webinar: about 17% of Fortune 500 companies, vendor

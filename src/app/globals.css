@@ -284,6 +284,23 @@ details.tech code { overflow-wrap: anywhere; }
 /* HubSpot consent tick on the PDF gate (PRD-03 requirement 5): a 24 px box, the whole label is the target */
 .pdf-consent { display: flex; align-items: flex-start; gap: var(--space-12); font-size: var(--text-13); color: var(--panel-ink); cursor: pointer; }
 .pdf-consent input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--panel-action); }
+/* Impostor check opt-in on the scan form (PRD-08, D-174 3a): unticked by default; its two fields show only when ticked, by CSS, so it works without JavaScript */
+.impostor-opt { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-8); }
+.impostor-check { display: flex; align-items: center; gap: var(--space-12); min-height: 44px; font-size: var(--text-15); color: var(--ink); cursor: pointer; }
+/* a 24 px box drawn inside a 44 px tall control, so the box itself meets the 44 px touch target (PRD-05 requirement 1) */
+.impostor-check input { flex: none; width: 24px; height: 44px; margin: 0; accent-color: var(--accent); }
+.impostor-fields { display: none; flex-direction: column; gap: var(--space-12); }
+.impostor-opt:has(#impostor:checked) .impostor-fields { display: flex; }
+.impostor-fields .input { flex: none; }
+.impostor .card { padding: var(--space-16); display: flex; flex-direction: column; gap: var(--space-8); }
+.impostor .card p, .impostor .card h3 { margin: 0; }
+/* The impostor section of the report (PRD-08 requirements 6 to 8, 11) */
+.impostor dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-4) var(--space-12); margin: 0; }
+.impostor dt { font-weight: 600; color: var(--ink-2); }
+.impostor dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.impostor blockquote { margin: 0; padding-left: var(--space-12); border-left: 2px solid var(--line); color: var(--ink-2); white-space: pre-wrap; }
+.impostor ol { margin: 0; padding-left: var(--space-20); }
+@media (max-width: 640px) { .impostor dl { grid-template-columns: 1fr; } }
 .pdf-msg { margin: 0; display: flex; gap: var(--space-8); font-size: var(--text-15); }
 .pdf-msg.bad { color: var(--panel-bad); }
 .pdf-msg.good { color: var(--panel-good); }

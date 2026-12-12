@@ -1,11 +1,13 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { CATEGORIES, type Category } from "../checks/types";
 import type { FixList } from "../fixlist/types";
+import { classifyRecord, classifyUrl, loadPanel, type ImpostorRecord } from "../impostor";
 import type { Scorecard } from "../scan";
+import { EVIDENCE_DETAIL_MAX_CHARS } from "@/server/limits"; // numbers only, no server code
 import { BRAND } from "./brand";
 import { formatScore, gradeTone, letterFor, type Tone } from "./grade";
 import { LIGHT_TOKENS } from "./tokens";
-import { enteredDeepPath, FIX_SOURCE_TEXT, formatWhen, REPORT_TEXT, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "./words";
+import { enteredDeepPath, FIX_SOURCE_TEXT, formatWhen, IMPOSTOR_TEXT, REPORT_TEXT, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "./words";
 
 /**
  * PDF export of a stored report (D-37): pdf-lib with the standard Helvetica fonts, drawn from the same data the
@@ -18,6 +20,8 @@ export interface PdfReportInput {
   scorecard: Scorecard;
   fixList: FixList;
   crawl: { pageRequests: number; assetRequests: number; blockedBrowserRequests: number; skipped: { url: string; reason: string }[]; notes: string[]; scope?: { path: string; rootStatus: number } };
+  /** The impostor check's stored record (PRD-08); absent or null → no section, as on the report page. */
+  impostor?: ImpostorRecord | null;
 }
 
 const PAGE_W = 595.28; // A4
@@ -272,6 +276,8 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
     });
   }
 
+  if (input.impostor) drawImpostor(w, input.impostor);
+
   // Every check
   w.heading("Every check");
   for (const c of card.checks) {
@@ -315,6 +321,60 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
 
   drawFrame(w, input);
   return doc.save({ useObjectStreams: false });
+}
+
+/**
+ * The impostor check (PRD-08 requirements 6, 7, 8 and 11): every listed host with full evidence, then every question
+ * asked with its answer and each cited URL's class. Classified here from the stored answers, like the report page.
+ */
+function drawImpostor(w: Writer, record: ImpostorRecord) {
+  const panel = loadPanel();
+  const f = classifyRecord(record, panel.freeHostingHosts);
+  const T = IMPOSTOR_TEXT;
+  w.heading(T.heading(f.brand));
+  w.text(`${T.brandUsed(f.brand, f.brandSource)} ${T.ownedList(f.ownedDomains)}`, { size: 9, color: MUTED, gap: 6 });
+  if (f.status !== "done") {
+    w.text(f.status === "unavailable" ? T.notAvailable : T.limited);
+    return;
+  }
+  const perEngine = f.engines.length ? Math.round(f.questions / f.engines.length) : 0;
+  w.text([T.asked(f.engines, perEngine, formatWhen(f.ranAt)), f.failed ? T.failed(f.failed) : "", f.reusedFrom ? T.reused[f.reusedFrom] : ""].filter(Boolean).join(" "));
+  w.text(f.flagged.length === 0 ? T.noneFlagged : T.flaggedCount(f.flagged.length), { bold: true, gap: 6 });
+  if (f.flagged.length) {
+    w.text(T.pdfFlaggedHeading, { size: 11, bold: true, gap: 4 });
+    f.flagged.forEach((h, i) => {
+      w.ensure(60);
+      w.text(`${i + 1}. ${h.host}: ${T.flaggedLabel(f.brand)}.`, { size: 10, bold: true, gap: 2 });
+      w.labelled(`${T.whyFlagged}:`, T.rule[h.rule] ?? h.rule, { indent: 14, size: 9 });
+      for (const ev of h.evidence) {
+        w.labelled(`${T.assistant}:`, `${ev.engine} · ${T.askedAt} ${formatWhen(ev.askedAt)}`, { indent: 14, size: 9 });
+        w.labelled(`${T.question}:`, ev.question, { indent: 14, size: 9 });
+        w.labelled(`${T.cited}:`, ev.url, { indent: 14, size: 9 });
+        w.labelled(`${T.clip}:`, ev.clip, { indent: 14, size: 8.5, gap: 6 });
+      }
+    });
+  }
+  w.text(T.caveat, { size: 9, color: MUTED, gap: 6 });
+  if (f.flagged.length) {
+    w.text(T.todoHeading, { size: 11, bold: true, gap: 2 });
+    T.todo.forEach((t, i) => w.text(`${i + 1}. ${t}`, { size: 9, indent: 10, gap: 1 }));
+    w.text(T.todoLimit, { size: 9, color: MUTED, gap: 6 });
+  }
+  w.text(T.pdfLogHeading, { size: 11, bold: true, gap: 4 });
+  const ctx = { ownedDomains: record.ownedDomains, brand: record.brand, freeHostingHosts: panel.freeHostingHosts };
+  record.answers.forEach((a, i) => {
+    w.ensure(40);
+    w.text(`${i + 1}. ${a.engine} · ${formatWhen(a.askedAt)}`, { size: 9, bold: true, gap: 1 });
+    w.labelled(`${T.question}:`, a.question, { indent: 14, size: 9 });
+    if (a.error) {
+      w.text(a.error, { indent: 14, size: 9, color: MUTED });
+    } else {
+      const cites = a.citations.map((u) => `${u} (${T.verdict[classifyUrl(u, ctx).verdict]})`);
+      w.labelled(`${T.sources}:`, cites.length ? cites.join(", ") : T.pdfNoCitations, { indent: 14, size: 8.5 });
+      if (a.text) w.labelled(`${T.clip}:`, a.text.length > EVIDENCE_DETAIL_MAX_CHARS ? `${a.text.slice(0, EVIDENCE_DETAIL_MAX_CHARS - 1)}…` : a.text, { indent: 14, size: 8.5 });
+    }
+    w.y -= 4;
+  });
 }
 
 /** `crawlspace-shop.example-2026-11-18.pdf` */

@@ -10,7 +10,8 @@ import { join } from "node:path";
 import next from "next";
 import { RecordedModel } from "../src/lib/fixlist";
 import { INJECT_KEY, type InjectedScanDeps } from "../src/server/crawl-options";
-import { fixtureRoutes, SiteServer, testGuard } from "../tests/helpers/site-server";
+import { RecordedEngine } from "../src/lib/impostor";
+import { brindlewoodRoutes, fixtureRoutes, SiteServer, testGuard } from "../tests/helpers/site-server";
 import { llmsTxt, robotsTxt, sitemapXml } from "../src/lib/dogfood";
 
 export const APP_PORT = Number(process.env.E2E_APP_PORT ?? 7901);
@@ -45,6 +46,8 @@ async function main() {
     "/sitemap.xml": { type: "application/xml", body: sitemapXml(self, "", null) },
     "/": { body: "<html><head><title>Crawlspace</title></head><body><h1>Can AI agents shop, book or buy on your site?</h1></body></html>" },
   });
+  // The impostor check's invented brand (PRD-08 requirement 12): one page, answered by the recorded panel below
+  sites.site("brindlewood.test", brindlewoodRoutes());
   sites.site("closed.test", { "/robots.txt": { type: "text/plain", body: "User-agent: *\nDisallow: /\n" }, "/": { body: "<h1>closed</h1>" } });
 
   const deps: InjectedScanDeps = {
@@ -56,6 +59,10 @@ async function main() {
     // environment variable or request can do this in production. The limits themselves are tested in tests/server/.
     scanLimits: { perClientPerHour: 10_000, totalPerHour: 10_000, reuseWindowMs: 0 },
     pdfLimits: { perClientPerHour: 10_000, totalPerHour: 10_000 },
+    // The impostor check (PRD-08): committed recorded answers only, never a live engine (D-25, D-174). No cache, so
+    // every spec's check reads the same recording; the caps themselves are tested in tests/server/.
+    impostorEngines: [RecordedEngine.fromFixture("brindlewood.recorded.json")],
+    impostorLimits: { perClientPerHour: 10_000, totalPerHour: 10_000, cacheMs: 0 },
     // The example report (PRD-06): always a fixture shop here, so the browser tests do not depend on a real site's
     // content; the saved scan in examples/ is used by production only. The page names whatever host it shows.
     exampleDir: join(process.cwd(), "fixtures", "sites", "walled-shop"),

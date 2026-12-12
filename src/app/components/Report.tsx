@@ -4,6 +4,7 @@ import { formatScore, letterFor } from "@/lib/report/grade";
 import { enteredDeepPath, FIX_SOURCE_TEXT, REPORT_TEXT } from "@/lib/report/words";
 import type { ReportView } from "@/server/store";
 import { formatWhen, hostOf, LABEL_TEXT, readinessFor, SITE_TYPE_SOURCE, SITE_TYPE_WORD, STATUS, toneClass } from "./present";
+import { ImpostorSection } from "./ImpostorSection";
 import { StatusGlyph } from "./StatusGlyph";
 
 const SOURCE_TEXT = FIX_SOURCE_TEXT;
@@ -198,6 +199,9 @@ export function Report({
       </section>
 
       {afterFixes}
+
+      {/* PRD-08: only when the visitor ticked the box; a report without it reads as "not run" and shows nothing */}
+      {report.impostor ? <ImpostorSection summary={report.impostor} /> : null}
 
       <section aria-labelledby="checks-h" className="stack">
         <h2 id="checks-h" className="section-title">

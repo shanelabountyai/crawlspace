@@ -27,9 +27,13 @@ describe("single scan path", () => {
     expect(readFileSync(join(root, "src/server/scan-service.ts"), "utf8")).toMatch(/\bassertAllowed\(/);
   });
 
-  it("server side, only the live model adapter and the HubSpot client (flag off by default, D-42) use fetch; browser code only fetches the app's own /api, through withBasePath (D-103)", () => {
+  it("server side, only the live model adapter, the live answer engine (env-gated, PRD-08 D-179) and the HubSpot client (flag off by default, D-42) use fetch; browser code only fetches the app's own /api, through withBasePath (D-103)", () => {
     const server = callers.filter((f) => !f.includes(`${join("src", "app")}`) && /\bfetch\s*\(/.test(readFileSync(f, "utf8")));
-    expect(server.map((f) => f.slice(root.length + 1)).sort()).toEqual([join("src", "server", "anthropic-model.ts"), join("src", "server", "hubspot.ts")]);
+    expect(server.map((f) => f.slice(root.length + 1)).sort()).toEqual([join("src", "server", "answer-engines.ts"), join("src", "server", "anthropic-model.ts"), join("src", "server", "hubspot.ts")]);
+    // The answer-engine file calls one fixed vendor endpoint and nothing else
+    const engines = readFileSync(join(root, "src/server/answer-engines.ts"), "utf8");
+    expect([...engines.matchAll(/\bfetch\s*\(\s*(\S+?)[,)]/g)].map((m) => m[1])).toEqual(["PERPLEXITY_ENDPOINT"]);
+    expect(engines).toMatch(/const PERPLEXITY_ENDPOINT = "https:\/\/api\.perplexity\.ai\/v1\/agent";/);
     for (const f of callers.filter((f) => f.includes(join("src", "app")))) {
       for (const m of readFileSync(f, "utf8").matchAll(/\bfetch\s*\(\s*(\S+)/g)) expect(m[1], f).toMatch(/^withBasePath\(["`]\/api\//);
     }
