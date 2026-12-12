@@ -8,10 +8,10 @@
 - Docs only: PRD-08, D-173, PRD index row, this entry. No code, no gate run beyond CI. PR waits for Shane.
 
 - Shane answered section 7 questions 1 to 4 (D-174): recorded answers, live only on his Mac; separate section, score
-  unchanged; opt-in box; DNS sweep later. Question 5 (limits) open; the proposed start (8 prompts, D-127 caps, 24-hour
-  cache) stands until he changes it.
+  unchanged; opt-in box; DNS sweep later. Question 5 (D-175, 2026-12-11): 8 prompts, the PDF gate's caps, a 24-hour
+  cache. PRD-08 is ready to build.
 
-**Your hand steps:** confirm or change PRD-08 question 5; merge the PR.
+**Your hand steps:** merge the PR.
 **Next item:** build PRD-08 (model pick at that point).
 
 ## Live score 100 written into DEMO stop 4 (local session, 2026-12-07, branch `docs/demo-stop4-live-100`)
