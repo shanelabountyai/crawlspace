@@ -1,5 +1,20 @@
 # Crawlspace — next
 
+## 2026-12-12 (scheduled run): project write-up (branch `docs/writeup-2026-12-11`, cut from main 575505b)
+
+- **Built (docs only):** `docs/BRIEF.md` ("Crawlspace in Brief", opens with the At a glance block) and
+  `docs/WRITEUP.md` (technical write-up). Every claim cites a D-row, PR or file; missing facts say "not verified".
+- **Decided:** D-189 (file names and format, because the countersign and speed-to-lead reference repos were not
+  attached to this run: 403); D-190 (draft PR, not merged, although D-148 would allow it; model-fit check not asked).
+- **Left open:** whether the format matches countersign PR #16; week-three return is "not designed for, not verified";
+  visitor and lead numbers do not exist in the repo.
+- **Gate:** no markdown lint script exists (`package.json`); `git diff --stat origin/main` shows only `docs/*.md` and
+  `NEXT.md`; `tests/unit/docs-links.test.ts` covers only `docs/DEMO.md`, which is unchanged. CI: pending at push;
+  the result is in the PR body.
+
+**Your hand steps:** read `docs/BRIEF.md` and `docs/WRITEUP.md`; rename them if countersign's names differ (D-189);
+merge the PR (production repo). Nothing to deploy.
+
 ## PRD-08 built: impostor check (scheduled overnight run, 2026-12-12, branch `prd-08/impostor-check`)
 
 - **Built:** an unticked opt-in on the scan form, "Also check what AI assistants cite for my brand", with an optional
