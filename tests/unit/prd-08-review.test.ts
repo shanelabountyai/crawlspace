@@ -93,6 +93,10 @@ describe("MF-7 a generic page title is not a brand name (D-191)", () => {
     expect(titleBrandFor("Acme: tools for less", "getacme")).toBeNull(); // no separator with spaces: one part, which is not the name
     expect(titleBrandFor("Acme | Tools", "getacme")).toBe("Acme");
     expect(titleBrandFor("Home | Best prices", "brindlewood")).toBeNull();
+    // pre-merge review of PR #35: a generic word that only begins the label does not win over the name
+    expect(titleBrandFor("Home | Homebase", "homebase")).toBe("Homebase");
+    expect(titleBrandFor("Home | Welcome", "homebase")).toBeNull();
+    expect(titleBrandFor("Shop | Acme", "getacme")).toBe("Acme");
   });
   it("falls back to the domain's label, so 'Home' is never asked about or matched in other hosts", () => {
     expect(brandFromSnapshot(snap("https://brindlewood.test/", "<head><title>Home | Brindlewood</title></head>"))).toEqual({ brand: "Brindlewood", source: "title" });

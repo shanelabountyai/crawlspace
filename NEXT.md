@@ -20,6 +20,10 @@
     characters removed from the brand; a partly failed panel is not cached; a rerun does not carry answers past 90
     days; the `:has` fallback; long-text wrapping; tests for retention, score equality and verdict words.
 - **Decided:** D-189 to D-195 (Claude's calls; each is Shane's to change).
+- **2026-12-14, after the overnight pre-merge review of PR #35 (verdict PASS, 3 should-fix):** MF-7 tightened, so
+  "Home | Homebase" on `homebase.example` gives "Homebase", not "Home" (D-191 amended; 3 new assertions). Left for
+  Shane: whether the cache key's narrower scope (site + brand, D-189) is what he wants against D-175's "same-brand"
+  cache; an e2e case for the form with no engine (the harness always injects one, so only a unit test covers it).
 - **Not changed:** scoring, checks, weights, bands, every `expected.json`, `render.yaml`, the `Dockerfile`, the
   schema, dependencies. No test deleted, skipped or weakened (existing tests were edited only to follow the renamed
   public key and test ids). No live engine call.

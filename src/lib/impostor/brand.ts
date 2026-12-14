@@ -26,19 +26,24 @@ export function titleBrand(title: string): string {
 const TITLE_SEPARATORS = /\s+[|\-–—:·•]\s+|\s*[|·•]\s*/;
 
 /**
- * The part of a home page title that names the site: the first part that shares at least 3 letters or digits with
- * the domain's label ("Home | Brindlewood" on brindlewood.test → "Brindlewood"), or null. A title whose parts all
- * miss the domain ("Home", "Welcome", "Shop") is not a brand name: asking about "Home" would list every site with
- * "home" in its address (review 2026-12-12, D-191).
+ * The part of a home page title that names the site ("Home | Brindlewood" on brindlewood.test → "Brindlewood"), or
+ * null. First choice: the first part that contains the domain's label. Otherwise the longest part that is inside the
+ * label and covers more than half of it ("Acme" on getacme.com), so a generic word that only begins the label
+ * ("Home" on homebase.example) is not taken. A title whose parts all miss the domain ("Home", "Welcome", "Shop") is
+ * not a brand name: asking about "Home" would list every site with "home" in its address (review 2026-12-12, D-191).
  */
 export function titleBrandFor(title: string, domainLabel: string): string | null {
   const label = compact(domainLabel);
   if (label.length < 3) return null;
-  for (const part of collapse(title).split(TITLE_SEPARATORS)) {
+  const parts = collapse(title).split(TITLE_SEPARATORS);
+  const whole = parts.find((part) => compact(part).includes(label));
+  if (whole) return whole;
+  let best: string | null = null;
+  for (const part of parts) {
     const p = compact(part);
-    if (p.length >= 3 && (p.includes(label) || label.includes(p))) return part;
+    if (p.length >= 3 && p.length * 2 > label.length && label.includes(p) && p.length > compact(best ?? "").length) best = part;
   }
-  return null;
+  return best;
 }
 
 /**
