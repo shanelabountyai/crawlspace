@@ -31,7 +31,7 @@ export async function scanPdf(scans: ScanStore, id: string): Promise<PdfFile | n
   if (!scan || scan.status !== "done" || !scan.report) return null;
   const r = scan.report;
   // The impostor check's full log goes only into the PDF, behind the gate (PRD-08 requirement 11)
-  const impostor = r.impostor ? await scans.impostorRecord(id) : null;
+  const impostor = r.citedSites ? await scans.impostorRecord(id) : null;
   const bytes = await renderReportPdf({ finalUrl: r.finalUrl, enteredUrl: scan.url, scorecard: r.scorecard, fixList: r.fixList, crawl: r.crawl, impostor });
   return { bytes, fileName: pdfFileName(r.finalUrl, r.scorecard.fetchedAt) };
 }

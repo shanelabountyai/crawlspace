@@ -10,13 +10,15 @@ const OPTS = { allowPrivateDomains: true } as const;
 /** Most extra owned domains a visitor may add (requirement 1). */
 export const MAX_EXTRA_OWNED_DOMAINS = 5;
 
-/** The host of a URL (or bare host) in lower case without a trailing dot, or null. */
+/** The host of an http(s) URL (or bare host) in lower case without trailing dots, or null. Other schemes have no host here. */
 export function hostOf(input: string): string | null {
   const s = input.trim();
   if (!s) return null;
   for (const candidate of /^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? [s] : [`https://${s}`]) {
     try {
-      const h = new URL(candidate).hostname.toLowerCase().replace(/\.$/, "");
+      const u = new URL(candidate);
+      if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+      const h = u.hostname.toLowerCase().replace(/\.+$/, "");
       return h || null;
     } catch {
       return null;

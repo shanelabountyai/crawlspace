@@ -7,6 +7,7 @@ import { exampleOrNull } from "@/server/example";
 import { BrandHeader } from "./components/BrandBar";
 import { ScanForm } from "./components/ScanForm";
 import { publicOrigin } from "@/server/public-origin";
+import { brandCheckAvailable } from "@/server/answer-engines";
 
 export function generateMetadata(): Metadata {
   return { openGraph: homeOpenGraph(publicOrigin(), BASE_PATH) };
@@ -26,7 +27,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <h1 className="display">Can AI agents shop, book or buy on your site?</h1>
           <p className="lede">Paste your website. Usually in under a minute you&apos;ll get a score out of 100, a grade for each of six areas and a ranked list of fixes. Free, no account.</p>
         </div>
-        <ScanForm initialError={error} />
+        <ScanForm initialError={error} brandCheck={brandCheckAvailable()} />
         {example ? (
           <p className="meta example-link">
             <Link href="/example" data-testid="example-link">

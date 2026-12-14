@@ -61,7 +61,10 @@ async function main() {
     pdfLimits: { perClientPerHour: 10_000, totalPerHour: 10_000 },
     // The impostor check (PRD-08): committed recorded answers only, never a live engine (D-25, D-174). No cache, so
     // every spec's check reads the same recording; the caps themselves are tested in tests/server/.
-    impostorEngines: [RecordedEngine.fromFixture("brindlewood.recorded.json")],
+    // E2E_NO_ANSWER_ENGINE=1 (set only by playwright.base-path.config.ts) injects no engine at all, the way production
+    // runs (D-174), so the base-path suite can check the opt-in is hidden (D-190). An injected empty list never falls
+    // back to the environment, so no key is read either way.
+    impostorEngines: process.env.E2E_NO_ANSWER_ENGINE === "1" ? [] : [RecordedEngine.fromFixture("brindlewood.recorded.json")],
     impostorLimits: { perClientPerHour: 10_000, totalPerHour: 10_000, cacheMs: 0 },
     // The example report (PRD-06): always a fixture shop here, so the browser tests do not depend on a real site's
     // content; the saved scan in examples/ is used by production only. The page names whatever host it shows.

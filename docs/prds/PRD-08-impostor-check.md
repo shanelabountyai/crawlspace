@@ -1,6 +1,6 @@
 # PRD-08 — Impostor check (AI answers citing look-alike sites)
 
-Status: **Built** (2026-12-12, scheduled overnight run, branch `prd-08/impostor-check`, D-176 to D-188). Not deployed. Built on recorded answers only; one live adapter (Perplexity, env-gated, never called here, D-179); OpenAI and Gemini adapters left out (D-179). The wording is proposed for Shane to edit, and a legal read is advised before deploy. Proposed 2026-12-09, chat session (D-173). Nothing else in this PRD was changed by the build.
+Status: **Built** (2026-12-12, scheduled overnight run, branch `prd-08/impostor-check`, D-176 to D-188). Not deployed. Built on recorded answers only; one live adapter (Perplexity, env-gated, never called here, D-179); OpenAI and Gemini adapters left out (D-179). The wording is proposed for Shane to edit, and a legal read is advised before deploy. Proposed 2026-12-09, chat session (D-173). Nothing else in this PRD was changed by the build. Post-merge review 2026-12-12: `docs/reviews/prd-08-postmerge-2026-12-12.md` (8 must-fix items fixed on `fix/prd-08-review-2026-12-12`, D-189 to D-195; requirement 8's "which Crawlspace already checks" is not true of `sameAs` and the product text no longer says it).
 
 Source: Shane heard at a Scrunch (now Sitecore) webinar on 2026-12-09
 that AI assistants cite impostor sites for about 17% of Fortune 500 companies, and asked if there was a tool in it. His calls in chat:
