@@ -24,6 +24,13 @@
   "Home | Homebase" on `homebase.example` gives "Homebase", not "Home" (D-191 amended; 3 new assertions). Left for
   Shane: whether the cache key's narrower scope (site + brand, D-189) is what he wants against D-175's "same-brand"
   cache; an e2e case for the form with no engine (the harness always injects one, so only a unit test covers it).
+- **2026-12-14, chat session, all three should-fixes closed:** (1) as above; (2) Shane kept the site + brand cache key
+  (D-196), no code change; (3) the base-path e2e suite now runs with no answer engine, as production does, and a new
+  test checks the home and example pages offer no opt-in, with and without JavaScript (D-197). Local:
+  `npm ci` exit 0 (D-99 stub); lint 0 errors; typecheck 0 errors; `npm test` 915/915 in 50 files; base-path build
+  exit 0; `npm run e2e:base-path` 7/7. The new test was also run with an engine injected and failed as expected
+  (expected 0 opt-ins, got 1). The default `npm run e2e` was not run locally (the harness's default path is
+  unchanged); CI runs it.
 - **Not changed:** scoring, checks, weights, bands, every `expected.json`, `render.yaml`, the `Dockerfile`, the
   schema, dependencies. No test deleted, skipped or weakened (existing tests were edited only to follow the renamed
   public key and test ids). No live engine call.
