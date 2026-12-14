@@ -178,3 +178,20 @@ test("PRD-06: robots.txt, sitemap.xml and llms.txt are served under the base pat
   const example = await request.get(`${BP}/example`);
   expect(example.status()).toBe(200);
 });
+
+test("PRD-08 D-190: with no answer engine, as in production, no form offers the brand check, with or without JavaScript", async ({ page, browser }) => {
+  // This suite's harness injects no engine (E2E_NO_ANSWER_ENGINE, playwright.base-path.config.ts). The default suite,
+  // which has the recorded engine, checks the opt-in is offered (e2e/impostor.spec.ts).
+  for (const path of [BP, `${BP}/example`]) {
+    await page.goto(path);
+    await expect(page.getByLabel("Website address")).toBeVisible();
+    await expect(page.getByTestId("impostor-opt")).toHaveCount(0);
+    await expect(page.getByTestId("impostor-optin")).toHaveCount(0);
+  }
+  const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: "http://127.0.0.1:7901" });
+  const noJs = await ctx.newPage();
+  await noJs.goto(BP);
+  await expect(noJs.locator("form.scan-form")).toHaveAttribute("action", `${BP}/api/scans`);
+  await expect(noJs.locator('form.scan-form input[name="impostor"]')).toHaveCount(0);
+  await ctx.close();
+});

@@ -21,6 +21,7 @@ export default defineConfig({
     reuseExistingServer: false,
     stdout: "pipe",
     stderr: "pipe",
-    env: { CRAWLSPACE_BASE_PATH: E2E_BASE_PATH },
+    // No answer engine here, as in production (D-174): base-path.spec.ts checks the opt-in is not offered (D-190).
+    env: { CRAWLSPACE_BASE_PATH: E2E_BASE_PATH, E2E_NO_ANSWER_ENGINE: "1" },
   },
 });
