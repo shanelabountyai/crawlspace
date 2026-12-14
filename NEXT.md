@@ -1,5 +1,22 @@
 # Crawlspace — next
 
+## PR #35 merged and deployed (chat session, 2026-12-14, branch `docs/deploy-2026-12-14`)
+
+- **Merged:** PR #35 (PRD-08 post-merge review fixes) into `main` as merge commit 2eb36f8, at Shane's request in chat.
+  Its head was 05887ed, with `check` and `docker` both passing.
+- **Deployed:** by Shane, by hand, from the Render dashboard (Manual Deploy → Deploy latest commit), so `main` at
+  2eb36f8. No setting, environment variable or secret was changed. No engine key is on Render (D-174).
+- **Checked by Shane on the live site:** `https://assess.labintelligence.co/agent-readiness/api/health` answers
+  `{"status":"ok"}`; a scan from the public home page ran and its report opened.
+- **Not verified:** that the scan form shows no "Also check what AI assistants cite for my brand" box. With no engine
+  configured it should be hidden (D-190), but nobody reported looking. The rest of PRD-08's hand steps still stand:
+  the proposed wording in `src/lib/report/words.ts`, a legal read of it, and the vendors' terms before any live run.
+- Docs only: this entry. No code changed.
+
+**Your hand steps:** You: look at the live scan form once and confirm the brand-check box is not there. You: merge
+this pull request.
+**Next item:** none queued.
+
 ## PRD-08 post-merge review and fixes (scheduled run, 2026-12-12, branch `fix/prd-08-review-2026-12-12`)
 
 - **Why:** PR #33 was merged by the overnight run on green CI with no independent review. This run reviewed it with
