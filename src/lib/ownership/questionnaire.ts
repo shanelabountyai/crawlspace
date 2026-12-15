@@ -134,3 +134,6 @@ export const OWNERSHIP_QUESTIONS: readonly OwnershipQuestion[] = Object.freeze([
 
 /** The pillars' display names. DRAFT, Shane edits. */
 export const PILLAR_NAME: Record<Pillar, string> = { people: "People", process: "Process", accountability: "Accountability" };
+
+/** Form field name of one question's radio group on the scan form (a plain form post works without JavaScript). */
+export const answerField = (questionId: string) => `own-${questionId}`;

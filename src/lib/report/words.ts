@@ -207,6 +207,8 @@ export const URL_ERRORS = {
   "scan-hourly": "The scanner has reached its hourly limit for new scans; try again later.",
   "scan-brand": "Enter a brand name of up to 100 characters, or leave it blank.",
   "scan-domains": "Enter up to 5 extra domains, like yourbrand.co.uk, separated by commas.",
+  // PRD-09 (flag off by default): only a scan form with the questionnaire can produce it. DRAFT, Shane edits.
+  "scan-ownership": "Answer every ownership question, or untick the box to scan without them.",
   failed: "Something went wrong; try again.",
 } as const;
 export type UrlErrorCode = keyof typeof URL_ERRORS;
@@ -344,6 +346,7 @@ export function publicScanError(stored: string | null): string | null {
 export function scanErrorCode(status: number, message: string): UrlErrorCode {
   if (message === IMPOSTOR_FORM_TEXT.brandError) return "scan-brand";
   if (message === IMPOSTOR_FORM_TEXT.domainsError) return "scan-domains";
+  if (message === OWNERSHIP_FORM_TEXT.incomplete) return "scan-ownership";
   if (status === 429) return message === SCAN_LIMIT_TEXT.hourly ? "scan-hourly" : "scan-busy";
   if (/^refused:/i.test(message)) return "scan-refused";
   if (/too long/i.test(message)) return "scan-long";
@@ -446,3 +449,45 @@ export const IMPOSTOR_BRAND_SOURCE: Record<string, string> = {
   title: "from your home page title",
   domain: "from your domain name",
 };
+
+/**
+ * The ownership questionnaire's opt-in on the scan form (PRD-09 section 4). Shown only when
+ * CRAWLSPACE_OWNERSHIP_ENABLED=1 (off by default). DRAFT wording, Shane edits before turning the flag on. The questions
+ * and their answers are in src/lib/ownership/questionnaire.ts.
+ */
+export const OWNERSHIP_FORM_TEXT = {
+  optIn: "Also answer 10 questions about who owns agent readiness on your team",
+  optInHint:
+    "Optional. Ten multiple-choice questions about people, process and accountability. Your report then adds an ownership score and a combined band. Your answers are stored with this scan only.",
+  legend: "Who owns agent readiness",
+  incomplete: "answer every ownership question, or untick the box to scan without them",
+} as const;
+
+/**
+ * The combined band on the report page and in the PDF (PRD-09 section 7). Shown only when the questionnaire was
+ * answered and the flag is on. DRAFT wording, Shane edits. Promises only what the app does: the PDF really holds every
+ * answer and a next step for each (src/lib/report/pdf.ts, drawOwnership).
+ */
+export const OWNERSHIP_TEXT = {
+  heading: "Agent-readiness diagnostic",
+  intro: (own: number, tech: number) =>
+    `Two halves in one band: your answers about who owns agent readiness count ${own}%, and this site's agent-readiness score counts ${tech}%.`,
+  bandLabel: "Band",
+  band: { strong: "Strong", developing: "Developing", early: "Early", "not-started": "Not started" } as Record<string, string>,
+  combinedLine: (score: string) => `Combined ${score} / 100`,
+  ownershipLabel: "Ownership (your answers)",
+  technicalLabel: "Agent-readiness score (this scan)",
+  weightOf: (pct: number) => `counts ${pct}%`,
+  noTechnical: "No check applied to this site, so there is no agent-readiness score to combine and no combined band. Your ownership score is shown on its own.",
+  caveat:
+    "The band sums up your own answers and this one scan. It is not a benchmark against other companies, and nobody checked the answers.",
+  scoreUnchanged: "The agent-readiness score above does not change with your answers.",
+  pdfPointer: "The PDF lists each of your answers by area, with a next step for each.",
+  // PDF only
+  pdfHeading: "Who owns agent readiness",
+  pdfPillars: "By area",
+  pdfAnswer: "Your answer:",
+  pdfNext: "Next step:",
+  pdfTop: "This is the highest answer on the list.",
+  gateExtra: "It also lists each of your ownership answers with a next step.",
+} as const;

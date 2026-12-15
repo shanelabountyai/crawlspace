@@ -21,6 +21,11 @@ export type HttpPost = (req: HttpRequest) => Promise<HttpResponse>;
 export interface SubmitContext {
   pageUri: string;
   pageName: string;
+  /**
+   * More contact fields after the email (PRD-09: the ownership questionnaire's results, by internal property name).
+   * Absent or empty: the body is exactly what it was before PRD-09.
+   */
+  fields?: { objectTypeId: "0-1"; name: string; value: string }[];
 }
 export type HubSpotResult = { status: "sent" } | { status: "failed"; error: string };
 
@@ -53,7 +58,7 @@ export class HubSpotForms implements LeadSink {
         url: this.url,
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fields: [{ objectTypeId: "0-1", name: "email", value: email }], context: { pageUri: ctx.pageUri, pageName: ctx.pageName } }),
+        body: JSON.stringify({ fields: [{ objectTypeId: "0-1", name: "email", value: email }, ...(ctx.fields ?? [])], context: { pageUri: ctx.pageUri, pageName: ctx.pageName } }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (res.status >= 200 && res.status < 300) return { status: "sent" };
