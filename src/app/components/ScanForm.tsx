@@ -36,6 +36,16 @@ export function ScanForm({
     const extra = form.get("impostor") === "yes" ? { impostor: true, brand: String(form.get("brand") ?? ""), domains: String(form.get("domains") ?? "") } : {};
     // The ownership questionnaire (PRD-09): only sent when its box is ticked; the server checks every answer
     const own = ownership && form.get("ownership") === "yes" ? { ownership: Object.fromEntries(OWNERSHIP_QUESTIONS.map((q) => [q.id, form.get(answerField(q.id))])) } : {};
+    // Checked here first, so the visitor is told which questions are missing and taken to the first one (review MF-4)
+    if ("ownership" in own) {
+      const missing = OWNERSHIP_QUESTIONS.flatMap((q, i) => (form.get(answerField(q.id)) === null ? [i + 1] : []));
+      if (missing.length) {
+        setError(OWNERSHIP_FORM_TEXT.missing(missing));
+        const first = OWNERSHIP_QUESTIONS[missing[0]! - 1]!;
+        e.currentTarget.querySelector<HTMLInputElement>(`input[name="${answerField(first.id)}"]`)?.focus();
+        return;
+      }
+    }
     setBusy(true);
     setError(null);
     try {
@@ -55,6 +65,8 @@ export function ScanForm({
 
   // Plain words first; the guard's own reason behind "Details" (PRD-04 requirement 4, D-62)
   const msg = error ? stopView(error) : null;
+  // An ownership error is not about the address field (review S2): the address is not marked invalid for it
+  const ownErr = ownership && !!error && /ownership question/i.test(error);
   return (
     <form className="scan-form" method="post" action={withBasePath("/api/scans")} onSubmit={onSubmit} noValidate aria-describedby={msg ? "scan-error" : undefined}>
       <div className="field">
@@ -73,9 +85,9 @@ export function ScanForm({
             defaultValue={initialUrl}
             required
             spellCheck={false}
-            aria-invalid={msg ? true : undefined}
-            autoFocus={!!initialError}
-            aria-describedby={msg ? "scan-error" : undefined}
+            aria-invalid={msg && !ownErr ? true : undefined}
+            autoFocus={!!initialError && !ownErr}
+            aria-describedby={msg && !ownErr ? "scan-error" : undefined}
           />
           <button type="submit" className="btn btn-primary btn-lg" aria-disabled={busy || undefined}>
             {busy ? "Starting…" : "Scan my site"}
@@ -116,7 +128,29 @@ export function ScanForm({
         </div>
       </fieldset>
       ) : null}
-      {/* PRD-09, behind CRAWLSPACE_OWNERSHIP_ENABLED (off by default). Unticked by default; the questions show when the box is
+      {msg ? (
+        <div className="callout bad form-error" id="scan-error">
+          <span className="callout-glyph" aria-hidden="true">
+            ✕
+          </span>
+          <div className="callout-body">
+            {/* only the sentence is the alert; the toggle below it is not part of the live region */}
+            <p role="alert">
+              {msg.lead && msg.tone === "stop" ? <strong>{msg.lead} </strong> : null}
+              {msg.plain}
+            </p>
+            {msg.technical ? (
+              <details className="tech">
+                <summary>{REPORT_TEXT.details}</summary>
+                <p>
+                  <code>{msg.technical}</code>
+                </p>
+              </details>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {/* PRD-09, behind CRAWLSPACE_OWNERSHIP_ENABLED (off by default). After the error, so an error about it sits right above it. Unticked by default; the questions show when the box is
           ticked, by CSS (:has), so the plain form post works without JavaScript. Nothing is preselected. */}
       {ownership ? (
         <fieldset className="own-opt" data-testid="ownership-opt">
@@ -144,28 +178,6 @@ export function ScanForm({
             ))}
           </div>
         </fieldset>
-      ) : null}
-      {msg ? (
-        <div className="callout bad form-error" id="scan-error">
-          <span className="callout-glyph" aria-hidden="true">
-            ✕
-          </span>
-          <div className="callout-body">
-            {/* only the sentence is the alert; the toggle below it is not part of the live region */}
-            <p role="alert">
-              {msg.lead && msg.tone === "stop" ? <strong>{msg.lead} </strong> : null}
-              {msg.plain}
-            </p>
-            {msg.technical ? (
-              <details className="tech">
-                <summary>{REPORT_TEXT.details}</summary>
-                <p>
-                  <code>{msg.technical}</code>
-                </p>
-              </details>
-            ) : null}
-          </div>
-        </div>
       ) : null}
     </form>
   );

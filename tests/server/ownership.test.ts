@@ -90,7 +90,9 @@ describe("through the scan service and the store", () => {
     expect(plain.report!.ownership).toBeUndefined();
     expect(own.report!.overall).toBe(plain.report!.overall);
     expect(own.report!.scorecard.categories).toEqual(plain.report!.scorecard.categories);
-    expect(own.report!.scorecard.checks).toEqual(plain.report!.scorecard.checks);
+    // ids, statuses and weights; not the evidence text, which holds measured timings such as F1's TTFB (review should-fix)
+    const shape = (checks: { id: string; status: string; weight: number }[]) => checks.map((c) => ({ id: c.id, status: c.status, weight: c.weight }));
+    expect(shape(own.report!.scorecard.checks)).toEqual(shape(plain.report!.scorecard.checks));
     expect(own.report!.ownership).toEqual(summariseOwnership(record(), own.report!.overall));
     // the per-question answers are not in the public view, only in the PDF
     expect(JSON.stringify(own)).not.toContain('"answers"');
@@ -148,6 +150,11 @@ describe("through the scan service and the store", () => {
     expect(text).toContain("Who owns agent readiness");
     expect(text).toContain("56.7");
     for (const q of OWNERSHIP_QUESTIONS) expect(text).toContain(q.prompt.slice(0, 30));
+    // each answer and the option one step up (W4: question 1 answered 3, question 4 answered 1)
+    expect(text.match(/Your answer:/g)?.length).toBe(10);
+    expect(text.match(/One step up the list:/g)?.length).toBe(10);
+    expect(text).toContain("This is the highest answer on the list.");
+    expect(text).toContain(OWNERSHIP_QUESTIONS[3]!.options[2]!.label.slice(0, 25));
     const plainText = await pdfText((await scanPdf(scans, plainId))!.bytes);
     expect(plainText).not.toContain("Who owns agent readiness");
 

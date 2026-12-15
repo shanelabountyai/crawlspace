@@ -16,12 +16,12 @@ export function OwnershipSection({ summary: s }: { summary: OwnershipSummary }) 
       <h2 id="ownership-h" className="section-title">
         {T.heading}
       </h2>
-      <p className="meta">{T.intro(s.weights.ownership, s.weights.technical)}</p>
+      {s.combined ? <p className="meta">{T.intro(s.weights.ownership, s.weights.technical)}</p> : null}
       <div className="card ownership-card">
         {s.combined ? (
           <p className="ownership-band" data-testid="ownership-band">
             <span className="ownership-band-label">{T.bandLabel}:</span> <strong>{T.band[s.combined.band] ?? s.combined.band}</strong>
-            <span className="meta"> · {T.combinedLine(formatScore(s.combined.score))}</span>
+            <span className="meta">, {T.combinedLine(formatScore(s.combined.score))}</span>
           </p>
         ) : (
           <p data-testid="ownership-no-technical">{T.noTechnical}</p>
@@ -29,11 +29,13 @@ export function OwnershipSection({ summary: s }: { summary: OwnershipSummary }) 
         <dl>
           <dt>{T.ownershipLabel}</dt>
           <dd data-testid="ownership-score">
-            {outOf(s.ownership.score)} · {T.band[s.ownership.band] ?? s.ownership.band} · {T.weightOf(s.weights.ownership)}
+            {outOf(s.ownership.score)}, {T.band[s.ownership.band] ?? s.ownership.band}
+            {s.combined ? <>, {T.weightOf(s.weights.ownership)}</> : null}
           </dd>
           <dt>{T.technicalLabel}</dt>
           <dd data-testid="ownership-technical">
-            {outOf(s.technical.score)} · {T.weightOf(s.weights.technical)}
+            {outOf(s.technical.score)}
+            {s.combined ? <>, {T.weightOf(s.weights.technical)}</> : null}
           </dd>
         </dl>
       </div>

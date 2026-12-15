@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { plainError } from "./present";
 import { withBasePath } from "@/lib/base-path";
-import { OWNERSHIP_TEXT, PDF_CONSENT_LABEL } from "@/lib/report/words";
+import { OWNERSHIP_TEXT, PDF_CONSENT_LABEL, PDF_CONSENT_LABEL_OWNERSHIP } from "@/lib/report/words";
 
 /**
  * The email gate in front of the PDF download (D-35, D-38; LeadStates.dc.html). The on-screen report stays free.
@@ -100,7 +100,7 @@ export function PdfGate({
         {hubspot ? (
           <label className="pdf-consent" htmlFor="pdf-consent">
             <input id="pdf-consent" name="consent" type="checkbox" value="yes" defaultChecked={false} data-testid="pdf-consent" />
-            <span>{PDF_CONSENT_LABEL}</span>
+            <span>{ownership ? PDF_CONSENT_LABEL_OWNERSHIP : PDF_CONSENT_LABEL}</span>
           </label>
         ) : null}
         {msg ? (

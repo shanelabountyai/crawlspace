@@ -1,7 +1,7 @@
 # PRD-09 — Ownership questionnaire (the people half of the Agent-Readiness Diagnostic)
 
 Status: **Built behind a flag that is off by default** (2026-12-15, scheduled overnight run, branch
-`prd-09/ownership-questionnaire`, D-198 to D-208). Not deployed. With `CRAWLSPACE_OWNERSHIP_ENABLED` unset, production
+`prd-09/ownership-questionnaire`, D-198 to D-209). Not deployed. With `CRAWLSPACE_OWNERSHIP_ENABLED` unset, production
 behaves exactly as before (section 11). **Every sentence in quotes, every question and every band name is DRAFT for
 Shane to edit** before he sets the flag. Section 14 lists the decisions for Shane, each with the default that was built.
 
@@ -57,10 +57,14 @@ opinion), in order from 0 to 3 points. Source of truth: `src/lib/ownership/quest
 | 10 | `leadership` | Accountability | Is agent readiness reported to leadership? | Never | It has come up once | It is mentioned in updates when relevant | It is a standing item with a measure |
 
 On the form: an unticked box, "Also answer 10 questions about who owns agent readiness on your team", with the hint
-"Optional. Ten multiple-choice questions about people, process and accountability. Your report then adds an ownership
-score and a combined band. Your answers are stored with this scan only." Ticking it shows the ten questions (CSS
-`:has`, so it works without JavaScript). Nothing is preselected. Ticked, every question must be answered; otherwise the
-scan is refused with "answer every ownership question, or untick the box to scan without them" (D-199).
+"Optional. If you tick it, the questions appear below; answer all ten. Your report then adds an ownership score and,
+when the scan has a score, a combined band. Your answers are kept with this report, and anyone with the report's link
+can download them in the PDF. They go to Lab Intelligence's HubSpot only if you also tick that box when you download the
+PDF." Ticking it shows the ten questions (CSS `:has`, so it works without JavaScript). Nothing is preselected. Ticked,
+every question must be answered. With JavaScript the form names the unanswered questions before sending ("answer
+ownership questions 4 and 7, or untick the box to scan without them") and moves focus to the first one; without it,
+or through the API, the scan is refused with "answer every ownership question, or untick the box to scan without
+them" (D-199, D-209).
 
 ## 5. Scoring rules (exact)
 
@@ -98,23 +102,25 @@ The answer sets and the technical scores are invented inputs.
 
 Reading the combined rule on W4: O = round(17 × 1000 / 30) = 567; T = 651; C = round((60 × 567 + 40 × 651) / 100) =
 round(600.6) = 601 → 60.1, Developing. W6 shows the half-up step (734.6 → 735), W8 the inclusive floor. W5 shows the
-weighting doing its job: a perfect site cannot carry a team that owns almost nothing past Early.
-(W8's area figures are from the same code; the test pins its points, ownership and both combined results.)
+weighting doing its job: a perfect site cannot carry a team that owns almost nothing past Early. Every column,
+including the area scores, is pinned for all eight rows.
 
 ## 7. The combined band on the report and in the PDF
 
 **Free (report page and the public JSON view, `report.ownership`)**, only when answered and the flag is on, right
 after the score card: heading "Agent-readiness diagnostic"; "Two halves in one band: your answers about who owns agent
-readiness count 60%, and this site's agent-readiness score counts 40%."; "Band: Developing · Combined 60.1 / 100";
-"Ownership (your answers) 56.7 / 100 · Developing · counts 60%"; "Agent-readiness score (this scan) 65.1 / 100 · counts
+readiness count 60%, and this site's agent-readiness score counts 40%."; "Combined band: Developing, Combined 60.1 / 100";
+"Ownership (your answers) 56.7 / 100, Developing, counts 60%"; "Agent-readiness score (this scan) 65.1 / 100, counts
 40%"; the caveat "The band sums up your own answers and this one scan. It is not a benchmark against other companies,
 and nobody checked the answers. The agent-readiness score above does not change with your answers."; and "The PDF lists
-each of your answers by area, with a next step for each." With no technical score: "No check applied to this site, so
-there is no agent-readiness score to combine and no combined band. Your ownership score is shown on its own."
+each of your answers by area, with the answer one step up the list for each." With no technical score the intro and
+the weights are left out and the section says: "No check applied to this site, so there is no agent-readiness score to
+combine and no combined band. Your ownership score is shown on its own."
 
 **Behind the existing email gate (the PDF)**: a "Who owns agent readiness" section after the score box with the same
-band and halves, the score by area, then each question with "Your answer:" and "Next step:" (the option one step up the
-same list, or "This is the highest answer on the list."). The per-question answers are never on the page or in the
+band and halves, the score by area, then each question with "Your answer:" and "One step up the list:" (the next option on the
+same list, or "This is the highest answer on the list."). It is labelled as the next option, not as advice, because for
+some questions the next option is not something anyone would recommend (review, D-209). The per-question answers are never on the page or in the
 public JSON (as PRD-08 requirement 11, D-183).
 
 All of this copy is **DRAFT for Shane** (`OWNERSHIP_FORM_TEXT`, `OWNERSHIP_TEXT` in `src/lib/report/words.ts`, the
@@ -123,10 +129,13 @@ questions in `src/lib/ownership/questionnaire.ts`).
 ## 8. The gate (promise only what the app does)
 
 The gate itself does not change (D-35, D-38): email only, the PDF downloads at once, the on-screen report stays free.
-When the scan has answers, the gate's paragraph gains one sentence, "It also lists each of your ownership answers with a
-next step.", which the PDF does (tested by reading the PDF's text). Without answers the paragraph is byte-for-byte what
-it was. Nothing is emailed; no new consent is asked: the existing HubSpot consent box (PRD-03 requirement 5, D-132)
-covers whether anything goes to HubSpot.
+When the scan has answers, the gate's paragraph gains one sentence, "It also lists each of your ownership answers, with
+the answer one step up the list.", which the PDF does (tested by reading the PDF's text: every question, ten "Your
+answer:" lines and ten "One step up the list:" lines). Without answers the paragraph is byte-for-byte what it was.
+Nothing is emailed. The existing HubSpot consent box (PRD-03 requirement 5, D-132) still decides whether anything goes
+to HubSpot, but when the report has answers its label says what the tick now sends: "Also add my email, with this
+report's scores and my ownership answers, to Lab Intelligence's contact list in HubSpot. Optional: the PDF downloads
+either way." (review MF-1, D-209). Without answers the label is unchanged.
 
 The flag: `CRAWLSPACE_OWNERSHIP_ENABLED`. Unset or anything but `1`: no questionnaire on any form, the scan route
 ignores ownership fields, no section on the report, public JSON or PDF, and the HubSpot body is unchanged. Read at run
@@ -155,16 +164,25 @@ and adds them to the form before setting both flags (section 14, decision 6). A 
 
 ## 10. Privacy and retention (PRD-03's rules)
 
-- The answers describe a team's habits, not a person: no name, email or free text is asked or stored. They are not
-  personal data on their own; a lead row (the email) points at the scan as it always has.
+- The questionnaire asks no name, email or free text; the answers describe a team's habits. Stored with a lead's email,
+  or sent to HubSpot as contact properties, they become part of that contact's record. Not reviewed by counsel; Shane's
+  call before turning the flag on.
+- Anyone with the report's link can enter any email at the gate and download the PDF with every answer (the gate does
+  not verify who downloads, D-38); the form hint says so. With HubSpot on, the answers go onto the record of whoever
+  ticks the consent box, who may be a colleague the link was forwarded to, not the person who answered (D-209).
 - Stored **with the scan row only**: inside the report's `crawl` JSON under `ownership` (version and answers, nothing
   else), the D-182 pattern, so **no migration**. Removed from the crawl summary before any view is served.
 - Retention: emptied with the rest of the report after 90 days (D-131); the scan row, its score columns and leads are
-  kept as before. A failed scan stores no report, so its answers are not kept.
+  kept as before. A failed scan stores no report, so its answers are not kept. Copies already sent to HubSpot are not
+  reached by this retention.
 - Same-address reuse (D-129): an answered submit is never handed an unanswered scan or another set of answers; two
   submits of the same address with identical answers inside the window get the same scan.
-- The operator's rerun keeps the original answers (they describe the team, not the site) and asks nothing again.
-- Shown only behind the flag; with the flag off, stored answers are neither shown nor served nor sent.
+- The operator's rerun keeps the original answers (they describe the team, not the site) and asks nothing again; the
+  new scan's 90 days start at the rerun. With the flag off, a rerun drops them.
+- Shown only behind the flag; with the flag off, stored answers are neither shown nor served nor sent. They stay in
+  the database until retention empties them, so turning the flag back on within 90 days shows them again.
+- Varying the answers gives a new scan inside the same-address window, so a visitor can re-crawl a site that way;
+  the per-client and total hourly limits still cap it (the same exposure as `/?x=1` variants, D-129, D-136 S1).
 
 ## 11. Non-goals
 

@@ -391,18 +391,19 @@ function drawOwnership(w: Writer, record: OwnershipRecord, s: OwnershipSummary) 
   const T = OWNERSHIP_TEXT;
   const score = scoreOwnership(record.answers);
   w.heading(T.pdfHeading);
-  w.text(T.intro(s.weights.ownership, s.weights.technical), { size: 9, color: MUTED, gap: 6 });
   if (s.combined) {
+    w.text(T.intro(s.weights.ownership, s.weights.technical), { size: 9, color: MUTED, gap: 6 });
     w.text(`${T.bandLabel}: ${T.band[s.combined.band] ?? s.combined.band}`, { size: 13, bold: true, gap: 2 });
     w.text(T.combinedLine(formatScore(s.combined.score)), { size: 10, gap: 4 });
   } else {
     w.text(T.noTechnical, { size: 9, gap: 4 });
   }
-  w.labelled(`${T.ownershipLabel}:`, `${outOf100(s.ownership.score)} · ${T.band[s.ownership.band] ?? s.ownership.band} · ${T.weightOf(s.weights.ownership)}`, { size: 9 });
-  w.labelled(`${T.technicalLabel}:`, `${outOf100(s.technical.score)} · ${T.weightOf(s.weights.technical)}`, { size: 9, gap: 4 });
+  const weight = (pct: number) => (s.combined ? `, ${T.weightOf(pct)}` : "");
+  w.labelled(`${T.ownershipLabel}:`, `${outOf100(s.ownership.score)}, ${T.band[s.ownership.band] ?? s.ownership.band}${weight(s.weights.ownership)}`, { size: 9 });
+  w.labelled(`${T.technicalLabel}:`, `${outOf100(s.technical.score)}${weight(s.weights.technical)}`, { size: 9, gap: 4 });
   w.text(`${T.pdfPillars}: ${PILLARS.map((p) => `${PILLAR_NAME[p]} ${formatScore(score.pillars[p].tenths / 10)}`).join(" · ")}`, { size: 9, gap: 6 });
   OWNERSHIP_QUESTIONS.forEach((q, i) => {
-    w.ensure(44);
+    w.ensure(64); // a two-line question plus its two answer lines stay on one page (review NICE 4)
     const chosen = record.answers[q.id] ?? 0;
     w.text(`${i + 1}. ${q.prompt} (${PILLAR_NAME[q.pillar]})`, { size: 9.5, bold: true, gap: 1 });
     w.labelled(T.pdfAnswer, q.options[chosen]?.label ?? "", { indent: 14, size: 9 });

@@ -4,8 +4,9 @@ import { OWNERSHIP_FORM_TEXT } from "@/lib/report/words";
 /**
  * The one switch for PRD-09 (the ownership questionnaire). Unset, or anything but "1": the form offers no
  * questionnaire, the scan route ignores ownership fields, the report, the public JSON and the PDF show no ownership
- * section, and the PDF gate sends HubSpot exactly what it sent before. Read on every request, like
- * CRAWLSPACE_HUBSPOT_ENABLED (D-36), so it changes with a restart, not a rebuild. Name only in the docs; no value is set
+ * section, and the PDF gate sends HubSpot exactly what it sent before. The pages and the scan route read it per
+ * request; the store reads it once when the service starts (`getScanService`), like CRAWLSPACE_HUBSPOT_ENABLED (D-36).
+ * So it takes effect with a restart, not a rebuild. Name only in the docs; no value is set
  * anywhere in the repository (render.yaml is untouched).
  */
 export const OWNERSHIP_FLAG = "CRAWLSPACE_OWNERSHIP_ENABLED";

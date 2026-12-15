@@ -233,6 +233,12 @@ export const PDF_GATE_TEXT = {
  * Proposed wording; Shane edits (PRD-04).
  */
 export const PDF_CONSENT_LABEL = "Also add my email to Lab Intelligence's contact list in HubSpot. Optional: the PDF downloads either way.";
+/**
+ * The same box when the report has ownership answers (PRD-09; review MF-1): the tick then also sends the scores and the
+ * answers, so the label says so. DRAFT, Shane edits.
+ */
+export const PDF_CONSENT_LABEL_OWNERSHIP =
+  "Also add my email, with this report's scores and my ownership answers, to Lab Intelligence's contact list in HubSpot. Optional: the PDF downloads either way.";
 
 export function pdfErrorCode(status: number, message?: string): UrlErrorCode {
   return status === 400 ? "pdf-email" : status === 429 ? (message === PDF_GATE_TEXT.limit ? "pdf-limit" : "pdf-busy") : status === 409 ? "pdf-not-ready" : status === 410 ? "pdf-expired" : "failed";
@@ -458,9 +464,11 @@ export const IMPOSTOR_BRAND_SOURCE: Record<string, string> = {
 export const OWNERSHIP_FORM_TEXT = {
   optIn: "Also answer 10 questions about who owns agent readiness on your team",
   optInHint:
-    "Optional. Ten multiple-choice questions about people, process and accountability. Your report then adds an ownership score and a combined band. Your answers are stored with this scan only.",
+    "Optional. If you tick it, the questions appear below; answer all ten. Your report then adds an ownership score and, when the scan has a score, a combined band. Your answers are kept with this report, and anyone with the report's link can download them in the PDF. They go to Lab Intelligence's HubSpot only if you also tick that box when you download the PDF.",
   legend: "Who owns agent readiness",
   incomplete: "answer every ownership question, or untick the box to scan without them",
+  /** Shown before anything is sent when the browser runs JavaScript: which questions have no answer (review MF-4). */
+  missing: (nums: number[]) => `answer ownership question${nums.length === 1 ? "" : "s"} ${nums.length === 1 ? nums[0] : `${nums.slice(0, -1).join(", ")} and ${nums[nums.length - 1]}`}, or untick the box to scan without them`,
 } as const;
 
 /**
@@ -472,7 +480,7 @@ export const OWNERSHIP_TEXT = {
   heading: "Agent-readiness diagnostic",
   intro: (own: number, tech: number) =>
     `Two halves in one band: your answers about who owns agent readiness count ${own}%, and this site's agent-readiness score counts ${tech}%.`,
-  bandLabel: "Band",
+  bandLabel: "Combined band",
   band: { strong: "Strong", developing: "Developing", early: "Early", "not-started": "Not started" } as Record<string, string>,
   combinedLine: (score: string) => `Combined ${score} / 100`,
   ownershipLabel: "Ownership (your answers)",
@@ -482,12 +490,12 @@ export const OWNERSHIP_TEXT = {
   caveat:
     "The band sums up your own answers and this one scan. It is not a benchmark against other companies, and nobody checked the answers.",
   scoreUnchanged: "The agent-readiness score above does not change with your answers.",
-  pdfPointer: "The PDF lists each of your answers by area, with a next step for each.",
+  pdfPointer: "The PDF lists each of your answers by area, with the answer one step up the list for each.",
   // PDF only
   pdfHeading: "Who owns agent readiness",
   pdfPillars: "By area",
   pdfAnswer: "Your answer:",
-  pdfNext: "Next step:",
+  pdfNext: "One step up the list:",
   pdfTop: "This is the highest answer on the list.",
-  gateExtra: "It also lists each of your ownership answers with a next step.",
+  gateExtra: "It also lists each of your ownership answers, with the answer one step up the list.",
 } as const;

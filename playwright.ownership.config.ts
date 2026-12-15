@@ -17,6 +17,6 @@ export default defineConfig({
     reuseExistingServer: false,
     stdout: "pipe",
     stderr: "pipe",
-    env: { CRAWLSPACE_OWNERSHIP_ENABLED: "1" },
+    env: { CRAWLSPACE_OWNERSHIP_ENABLED: "1", E2E_OWNERSHIP: "1" },
   },
 });

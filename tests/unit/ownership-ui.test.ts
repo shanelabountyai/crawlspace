@@ -6,7 +6,7 @@ import { OwnershipSection } from "@/app/components/OwnershipSection";
 import { PdfGate } from "@/app/components/PdfGate";
 import { ScanForm } from "@/app/components/ScanForm";
 import { answerField, OWNERSHIP_QUESTIONS, OWNERSHIP_VERSION, summariseOwnership } from "@/lib/ownership";
-import { OWNERSHIP_FORM_TEXT, OWNERSHIP_TEXT, scanErrorCode, urlErrorText } from "@/lib/report/words";
+import { OWNERSHIP_FORM_TEXT, OWNERSHIP_TEXT, PDF_CONSENT_LABEL, PDF_CONSENT_LABEL_OWNERSHIP, scanErrorCode, urlErrorText } from "@/lib/report/words";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, refresh: () => undefined }) }));
 
@@ -74,6 +74,31 @@ describe("the PDF gate promises the ownership pages only when there are some", (
     );
     expect(renderToStaticMarkup(createElement(PdfGate, { id: "AAAAAAAAAAAAAAAA", ownership: false }))).toBe(before);
     expect(renderToStaticMarkup(createElement(PdfGate, { id: "AAAAAAAAAAAAAAAA", ownership: true }))).toContain(OWNERSHIP_TEXT.gateExtra);
+  });
+});
+
+describe("review fixes (MF-1, MF-2, MF-4)", () => {
+  it("MF-1: with HubSpot on, the consent box says the scores and answers go too, only when the report has answers", () => {
+    const plain = renderToStaticMarkup(createElement(PdfGate, { id: "AAAAAAAAAAAAAAAA", hubspot: true }));
+    expect(plain).toContain(PDF_CONSENT_LABEL.replace(/'/g, "&#x27;"));
+    const own = renderToStaticMarkup(createElement(PdfGate, { id: "AAAAAAAAAAAAAAAA", hubspot: true, ownership: true }));
+    expect(own).toContain(PDF_CONSENT_LABEL_OWNERSHIP.replace(/'/g, "&#x27;"));
+    expect(PDF_CONSENT_LABEL_OWNERSHIP).toMatch(/scores and my ownership answers/);
+  });
+  it("MF-2: the hint does not claim the answers stay with the scan only, and says who can read them", () => {
+    expect(OWNERSHIP_FORM_TEXT.optInHint).not.toMatch(/with this scan only/);
+    expect(OWNERSHIP_FORM_TEXT.optInHint).toMatch(/anyone with the report's link/);
+    expect(OWNERSHIP_FORM_TEXT.optInHint).toMatch(/HubSpot only if you also tick/);
+  });
+  it("MF-4: the missing-answers sentence names the questions and maps to the same no-JS code", () => {
+    expect(OWNERSHIP_FORM_TEXT.missing([4])).toBe("answer ownership question 4, or untick the box to scan without them");
+    expect(OWNERSHIP_FORM_TEXT.missing([4, 7, 9])).toBe("answer ownership questions 4, 7 and 9, or untick the box to scan without them");
+  });
+  it("an ownership error does not mark the address field invalid; flag off, an address error still does", () => {
+    const own = renderToStaticMarkup(createElement(ScanForm, { ownership: true, initialError: OWNERSHIP_FORM_TEXT.incomplete }));
+    expect(own).not.toMatch(/id="url"[^>]*aria-invalid/);
+    const off = renderToStaticMarkup(createElement(ScanForm, { initialError: "enter a website address" }));
+    expect(off).toMatch(/aria-invalid="true"/);
   });
 });
 
