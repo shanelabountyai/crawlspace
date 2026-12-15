@@ -1,7 +1,7 @@
 # PRD-01 — Headless browser isolation
 
-Status: **Phase A built (draft PR)** (2026-11-22, branch `prd-01/browser-isolation`, D-108 to D-113; proposed 2026-11-20). Phase B not started. Source: `docs/REVIEW-2026-11-20.md` rank 14 (SEC-2); owner Decision 9: (a) now,
-(b) only if (a)'s sandbox cannot run on Render. Rank 2 (SEC-1, WebRTC/UDP) is **done** in draft PR #12
+Status: **Phase A built and merged** (built 2026-11-22 on branch `prd-01/browser-isolation`, D-108 to D-113; merged in PR #16, 2026-11-23; proposed 2026-11-20). Phase B not started. Source: `docs/REVIEW-2026-11-20.md` rank 14 (SEC-2); owner Decision 9: (a) now,
+(b) only if (a)'s sandbox cannot run on Render. Rank 2 (SEC-1, WebRTC/UDP) is **done** in PR #12 (merged 2026-11-20)
 (`fix/webrtc-guard`, D-100: `disable_non_proxied_udp` + init script removing the RTC constructors, test
 `tests/invariants/cs03-webrtc.test.ts`); it is not part of this PRD.
 
