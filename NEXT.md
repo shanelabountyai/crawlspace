@@ -1,5 +1,44 @@
 # Crawlspace — next
 
+## PRD-09 written and built behind a flag: ownership questionnaire (scheduled run, 2026-12-15, branch `prd-09/ownership-questionnaire`)
+
+- **Hold: production repo. The draft PR waits for Shane; this run did not merge, and the nightly merge loop should
+  leave it.** Nothing deployed. `render.yaml`, the `Dockerfile`, the Prisma schema and dependencies are unchanged; no
+  migration.
+- **Written:** `docs/prds/PRD-09-ownership-questionnaire.md` (questions, exact scoring, 8 worked examples computed by
+  the code, the 60/40 combined band, DRAFT copy, gate, HubSpot fields by id, privacy and retention, non-goals,
+  acceptance, 11 decisions for Shane with defaults).
+- **Built, all behind `CRAWLSPACE_OWNERSHIP_ENABLED` (unset = off = production unchanged):** pure scoring in
+  `src/lib/ownership/` (10 behaviour questions, integer tenths, half-up); an unticked opt-in on the scan form that
+  reveals the questions (works without JavaScript); answers stored in the report's crawl JSON under `ownership`;
+  the combined band shown free after the score card; every answer with the option one step up in the PDF behind the
+  existing gate; six `crawlspace_*` HubSpot fields appended only with HubSpot on, the consent tick, the flag and answers
+  (mocked in tests; no HubSpot call). The /100 score, checks, weights, grades and every `expected.json` are unchanged.
+- **Worked examples:** 8 of 8 match (W1 to W8, every column pinned in `tests/unit/ownership-score.test.ts`).
+- **Decided:** D-198 to D-207 (build calls), D-208 (Shane's Oct 27 / Nov 21 choices as relayed by the prompt,
+  unverified in this repo), D-209 (review). Each is Shane's to change.
+- **Review:** five fresh lens agents, then the product-owner ranking: 4 MUST-FIX, all fixed (HubSpot consent label now
+  names the answers; the form hint no longer says "stored with this scan only"; a server test that compared measured
+  TTFB text now compares ids, statuses and weights; the incomplete-questionnaire error is named, shown above the
+  questions and focuses the first gap). Security lens: no must-fix. Rest listed in D-209 and the PR.
+- **Gate before (main 2eb36f8, cloud sandbox, D-99 stub):** `npm ci` 0; lint 0; typecheck 0; `npm test` 915/915 in 50
+  files; build 0; `npm run e2e` 50/50; base-path build 0; `npm run e2e:base-path` 7/7.
+- **Gate after (this branch):** lint 0; typecheck 0; `npm test` 978/978 in 53 files (63 new, all failing on main: the
+  modules do not exist there); build 0; `npm run e2e` 52/52 (2 new, flag off); `npm run e2e:ownership` 5/5 (new, flag
+  on); base-path build 0; `npm run e2e:base-path` 7/7. The first default e2e run failed 1 (`phase4.spec.ts:122`, 3
+  goodshop rows instead of 2) because the new flag-off spec scanned the same address; the new spec now scans
+  `crawlspace.test` and the existing test was not touched. `scripts/check-migrations.sh` and the Docker job were not
+  run here (no schema change; D-26, D-71): CI decides them.
+- **Not verified:** whether HubSpot accepts fields that are not on the form; how the questionnaire reads on a real
+  phone; screen-reader behaviour beyond axe.
+
+**Your hand steps:** (1) read PRD-09 and the PR; edit the DRAFT copy (`OWNERSHIP_FORM_TEXT`, `OWNERSHIP_TEXT`,
+`PDF_CONSENT_LABEL_OWNERSHIP` in `src/lib/report/words.ts`; the questions in `src/lib/ownership/questionnaire.ts`);
+(2) answer PRD-09 section 14, starting with the band names and floors; (3) if HubSpot will carry answers, create the six
+contact properties and add them to the form first; (4) merge the PR yourself; (5) deploy by hand; set
+`CRAWLSPACE_OWNERSHIP_ENABLED=1` on Render only after (1) to (3). Unset, a deploy changes nothing visible.
+**Next item:** none queued.
+
 ## PRD-08 post-merge review and fixes (scheduled run, 2026-12-12, branch `fix/prd-08-review-2026-12-12`)
 
 - **Why:** PR #33 was merged by the overnight run on green CI with no independent review. This run reviewed it with

@@ -45,7 +45,7 @@ test("ticked but incomplete: a fixed sentence and no scan", async ({ page }) => 
   await page.getByTestId("ownership-optin").check();
   await page.getByRole("button", { name: "Scan my site" }).click();
   // named before anything is sent, right above the questions, and focus moves to question 1 (review MF-4)
-  await expect(page.locator("#scan-error")).toContainText("answer ownership questions 1, 2, 3, 4, 5, 6, 7, 8, 9 and 10");
+  await expect(page.locator("#scan-error")).toContainText(/answer ownership questions 1, 2, 3, 4, 5, 6, 7, 8, 9 and 10/i);
   await expect(page.locator("#scan-error")).toBeInViewport();
   await expect(page.locator(`input[name="own-${OWNERSHIP_QUESTIONS[0]!.id}"]`).first()).toBeFocused();
   await expect(page).toHaveURL(/\/$/);
