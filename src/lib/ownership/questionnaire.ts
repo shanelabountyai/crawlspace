@@ -4,7 +4,7 @@
  *
  * DRAFT wording, Shane edits. Each option describes something a team does or does not do (behaviour), not an opinion
  * of itself. The options are always in order of points, 0 to 3. Changing a question or an option's meaning means
- * bumping OWNERSHIP_VERSION: stored answers of another version then read as "not answered" (D-198 item 6).
+ * bumping OWNERSHIP_VERSION: stored answers of another version then read as "not answered" (D-202).
  */
 export const OWNERSHIP_VERSION = 1;
 

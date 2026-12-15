@@ -13,7 +13,7 @@ export const TECHNICAL_WEIGHT = 40;
 export const BANDS = ["strong", "developing", "early", "not-started"] as const;
 export type Band = (typeof BANDS)[number];
 
-/** Lowest score, in tenths, that reaches each band; highest band first. DRAFT numbers, Shane's to change (D-198 item 3). */
+/** Lowest score, in tenths, that reaches each band; highest band first. DRAFT numbers, Shane's to change (D-201). */
 export const BAND_FLOORS_TENTHS: readonly { band: Band; floor: number }[] = Object.freeze([
   { band: "strong", floor: 750 },
   { band: "developing", floor: 500 },
@@ -72,7 +72,7 @@ export function parseOwnershipAnswers(input: unknown): ParseResult {
   return { ok: true, answers };
 }
 
-/** Each question is worth 0 to 3 points, all questions weigh the same (D-198 item 2). Assumes complete answers. */
+/** Each question is worth 0 to 3 points, all questions weigh the same (D-199). Assumes complete answers. */
 export function scoreOwnership(answers: OwnershipAnswers): OwnershipScore {
   const pillars = Object.fromEntries(PILLARS.map((p) => [p, { points: 0, max: 0, tenths: 0 }])) as Record<Pillar, PillarScore>;
   let points = 0;

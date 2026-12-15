@@ -129,9 +129,11 @@ describe("worked examples (PRD-09 section 6)", () => {
     expect(combineBand(scoreOwnership(all(2)).tenths, null)).toBeNull();
   });
 
-  it("W8: the combined band's floor is inclusive: ownership 75.0 with technical 75.0 → 75.0, strong", () => {
-    // 22.5 of 30 is not possible; use combineBand directly with 750 tenths, as from 7.5 of 10 equal-weight points
-    expect(combineBand(750, 75)).toEqual({ ownershipTenths: 750, technicalTenths: 750, tenths: 750, band: "strong" });
+  it("W8: the band floor is inclusive: 24 of 30 = 80.0 with technical 67.5 → 75.0, strong; with 67.3 → 74.9, developing", () => {
+    const s = scoreOwnership(seq(3, 3, 3, 3, 2, 2, 2, 2, 2, 2));
+    expect(s).toMatchObject({ points: 24, max: 30, tenths: 800, band: "strong" });
+    expect(combineBand(s.tenths, 67.5)).toEqual({ ownershipTenths: 800, technicalTenths: 675, tenths: 750, band: "strong" });
+    expect(combineBand(s.tenths, 67.3)).toEqual({ ownershipTenths: 800, technicalTenths: 673, tenths: 749, band: "developing" });
   });
 });
 
