@@ -2,12 +2,13 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { CATEGORIES, type Category } from "../checks/types";
 import type { FixList } from "../fixlist/types";
 import { classifyRecord, classifyUrl, loadPanel, type ImpostorRecord } from "../impostor";
+import { OWNERSHIP_QUESTIONS, PILLAR_NAME, PILLARS, scoreOwnership, type OwnershipRecord, type OwnershipSummary } from "../ownership";
 import type { Scorecard } from "../scan";
 import { EVIDENCE_DETAIL_MAX_CHARS } from "@/server/limits"; // numbers only, no server code
 import { BRAND } from "./brand";
 import { formatScore, gradeTone, letterFor, type Tone } from "./grade";
 import { LIGHT_TOKENS } from "./tokens";
-import { enteredDeepPath, FIX_SOURCE_TEXT, formatWhen, impostorOutcome, IMPOSTOR_TEXT, REPORT_TEXT, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "./words";
+import { enteredDeepPath, FIX_SOURCE_TEXT, formatWhen, impostorOutcome, IMPOSTOR_TEXT, OWNERSHIP_TEXT, REPORT_TEXT, SITE_TYPE_SOURCE, SITE_TYPE_WORD } from "./words";
 
 /**
  * PDF export of a stored report (D-37): pdf-lib with the standard Helvetica fonts, drawn from the same data the
@@ -22,6 +23,8 @@ export interface PdfReportInput {
   crawl: { pageRequests: number; assetRequests: number; blockedBrowserRequests: number; skipped: { url: string; reason: string }[]; notes: string[]; scope?: { path: string; rootStatus: number } };
   /** The impostor check's stored record (PRD-08); absent or null → no section, as on the report page. */
   impostor?: ImpostorRecord | null;
+  /** The ownership questionnaire (PRD-09): its stored answers and the summary the page shows. Absent → no section. */
+  ownership?: { record: OwnershipRecord; summary: OwnershipSummary } | null;
 }
 
 const PAGE_W = 595.28; // A4
@@ -260,6 +263,8 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
 
   w.text("Grades: A 90+, B 80+, C 70+, D 60+, F below 60. Checks that do not apply to this site are left out of the score.", { size: 8, color: MUTED });
 
+  if (input.ownership) drawOwnership(w, input.ownership.record, input.ownership.summary);
+
   // Fix list
   w.heading(fixList.items.length === 0 ? REPORT_TEXT.noFixesHeading : REPORT_TEXT.fixesHeading);
   if (fixList.items.length === 0) {
@@ -375,6 +380,38 @@ function drawImpostor(w: Writer, record: ImpostorRecord) {
     }
     w.y -= 4;
   });
+}
+
+/**
+ * The ownership questionnaire (PRD-09 section 7): the combined band and both halves, the score by area, then every
+ * question with the visitor's answer and, as the next step, the answer one step up the same list. Nothing here is
+ * invented: every sentence is the visitor's own answer or an option from the questionnaire.
+ */
+function drawOwnership(w: Writer, record: OwnershipRecord, s: OwnershipSummary) {
+  const T = OWNERSHIP_TEXT;
+  const score = scoreOwnership(record.answers);
+  w.heading(T.pdfHeading);
+  if (s.combined) {
+    w.text(T.intro(s.weights.ownership, s.weights.technical), { size: 9, color: MUTED, gap: 6 });
+    w.text(`${T.bandLabel}: ${T.band[s.combined.band] ?? s.combined.band}`, { size: 13, bold: true, gap: 2 });
+    w.text(T.combinedLine(formatScore(s.combined.score)), { size: 10, gap: 4 });
+  } else {
+    w.text(T.noTechnical, { size: 9, gap: 4 });
+  }
+  const weight = (pct: number) => (s.combined ? `, ${T.weightOf(pct)}` : "");
+  w.labelled(`${T.ownershipLabel}:`, `${outOf100(s.ownership.score)}, ${T.band[s.ownership.band] ?? s.ownership.band}${weight(s.weights.ownership)}`, { size: 9 });
+  w.labelled(`${T.technicalLabel}:`, `${outOf100(s.technical.score)}${weight(s.weights.technical)}`, { size: 9, gap: 4 });
+  w.text(`${T.pdfPillars}: ${PILLARS.map((p) => `${PILLAR_NAME[p]} ${formatScore(score.pillars[p].tenths / 10)}`).join(" · ")}`, { size: 9, gap: 6 });
+  OWNERSHIP_QUESTIONS.forEach((q, i) => {
+    w.ensure(64); // a two-line question plus its two answer lines stay on one page (review NICE 4)
+    const chosen = record.answers[q.id] ?? 0;
+    w.text(`${i + 1}. ${q.prompt} (${PILLAR_NAME[q.pillar]})`, { size: 9.5, bold: true, gap: 1 });
+    w.labelled(T.pdfAnswer, q.options[chosen]?.label ?? "", { indent: 14, size: 9 });
+    const next = q.options[chosen + 1];
+    w.labelled(T.pdfNext, next ? next.label : T.pdfTop, { indent: 14, size: 9, gap: 4 });
+  });
+  w.text(T.caveat, { size: 8.5, color: MUTED, gap: 2 });
+  w.text(T.scoreUnchanged, { size: 8.5, color: MUTED, gap: 6 });
 }
 
 /** `crawlspace-shop.example-2026-11-18.pdf` */

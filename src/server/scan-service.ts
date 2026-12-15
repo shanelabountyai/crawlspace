@@ -4,9 +4,11 @@ import { publicReason, SCAN_LIMIT_TEXT } from "@/lib/report/words";
 import { modelFromEnv } from "./anthropic-model";
 import { enginesFromEnv } from "./answer-engines";
 import { ImpostorService, type ImpostorRequest } from "./impostor-service";
+import type { OwnershipRecord } from "@/lib/ownership";
 import { injectedDeps } from "./crawl-options";
 import { getDb } from "./db";
 import { hubspotFromEnv } from "./hubspot";
+import { ownershipEnabled } from "./ownership";
 import { LeadService } from "./lead-service";
 import { HOUR_MS, PRODUCTION_IMPOSTOR_LIMITS, PRODUCTION_PDF_LIMITS, PRODUCTION_SCAN_LIMITS, PRUNE_EVERY_MS, QUEUE_LIMIT, REPORT_RETENTION_DAYS, SCAN_DEADLINE_MS, WindowCounter, type PdfLimits, type ScanLimits } from "./limits";
 import { clipScorecard, LeadStore, ScanStore, summariseCrawl } from "./store";
@@ -26,6 +28,11 @@ export interface SubmitOptions {
    * exactly as before. A submit with it is never served from the same-URL reuse window (D-184).
    */
   impostor?: ImpostorRequest;
+  /**
+   * The ownership questionnaire's answers (PRD-09), already validated; only passed when CRAWLSPACE_OWNERSHIP_ENABLED=1.
+   * Absent: the scan is exactly as before. Stored with the scan's report only; never changes the score.
+   */
+  ownership?: OwnershipRecord;
 }
 
 export interface ScanServiceDeps {
@@ -97,8 +104,9 @@ export class ScanService {
     // window of D-129 still protects the scanned site (review 2026-12-12, D-190)
     const asksEngine = !!opts.impostor && (this.deps.impostor?.engines.length ?? 0) > 0;
     const reuseMs = asksEngine ? 0 : (limits.reuseWindowMs ?? 0);
-    // Ticked scans are remembered apart, so a ticked scan is never handed to a later unticked submit
-    const reuseKey = opts.impostor ? `${url}\n#check` : url;
+    // Ticked scans are remembered apart, so a ticked scan is never handed to a later unticked submit. Answered
+    // questionnaires likewise, keyed by the answers, so one visitor's answers are never handed to different ones (PRD-09).
+    const reuseKey = `${url}${opts.impostor ? "\n#check" : ""}${opts.ownership ? `\n#own:${JSON.stringify(opts.ownership)}` : ""}`;
     for (;;) {
       const hit = reuseMs > 0 ? this.recent.get(reuseKey) : undefined;
       if (!hit || this.now() - hit.at >= reuseMs) break;
@@ -135,7 +143,7 @@ export class ScanService {
     }
     entry.scanId = id;
     this.chain = this.chain
-      .then(() => this.run(id, url, opts.impostor, client))
+      .then(() => this.run(id, url, opts.impostor, client, opts.ownership))
       .catch((e: unknown) => this.log(`crawlspace: scan ${id} ended with an error nothing handled`, e)) // keeps the queue alive
       .finally(() => {
       this.pending--;
@@ -150,7 +158,7 @@ export class ScanService {
 
   /** A failed scan is not handed out again for the same address: the next submit crawls afresh (D-129). */
   private forget(id: string, url: string): void {
-    for (const key of [url, `${url}\n#check`]) if (this.recent.get(key)?.scanId === id) this.recent.delete(key);
+    for (const [key, entry] of this.recent) if (entry.scanId === id && (key === url || key.startsWith(`${url}\n#`))) this.recent.delete(key);
   }
 
   /**
@@ -174,7 +182,7 @@ export class ScanService {
    * queue moves on. The crawl itself cannot be cancelled from here; it runs out on its own timeouts (about 6 minutes
    * at worst) and whatever it returns after the deadline is dropped.
    */
-  private async run(id: string, url: string, impostorReq?: ImpostorRequest, client = SHARED): Promise<void> {
+  private async run(id: string, url: string, impostorReq?: ImpostorRequest, client = SHARED, ownership?: OwnershipRecord): Promise<void> {
     const deadlineMs = this.deps.limits?.deadlineMs ?? SCAN_DEADLINE_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let late = false;
@@ -201,7 +209,7 @@ export class ScanService {
         }
       }
       if (late) return "late" as const;
-      await this.store.markDone(id, clipped, fixList, summariseCrawl(report), impostor);
+      await this.store.markDone(id, clipped, fixList, summariseCrawl(report), impostor, ownership);
       return "done" as const;
     })();
     try {
@@ -278,7 +286,8 @@ export function resolvePdfLimits(): PdfLimits {
 export function getScanService(): Promise<ScanService> {
   const g = globalThis as Holder;
   g[KEY] ??= (async () => {
-    const store = new ScanStore(getDb());
+    // The questionnaire's results are shown only with CRAWLSPACE_OWNERSHIP_ENABLED=1 (PRD-09; off by default)
+    const store = new ScanStore(getDb(), undefined, { ownership: ownershipEnabled() });
     await store.failInterrupted();
     const svc = new ScanService(store, resolveDeps());
     await svc.prune(); // reports past the retention age (PRD-03 requirement 7); logged, never fatal

@@ -12,6 +12,7 @@ import { ScanProgress } from "@/app/components/ScanProgress";
 import { formatScore } from "@/lib/report/grade";
 import { REPORT_TEXT, SCAN_SCREEN_TEXT, urlErrorText } from "@/lib/report/words";
 import { brandCheckAvailable } from "@/server/answer-engines";
+import { ownershipEnabled } from "@/server/ownership";
 import { getLeadService, getScanService } from "@/server/scan-service";
 
 export const dynamic = "force-dynamic";
@@ -73,7 +74,7 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
         {view.screen === "expired" || view.screen === "stale" ? (
           <>
             <ScanEnded kind={view.screen} url={scan.url} />
-            <ScanForm initialUrl={scan.url} brandCheck={brandCheckAvailable()} />
+            <ScanForm initialUrl={scan.url} brandCheck={brandCheckAvailable()} ownership={ownershipEnabled()} />
           </>
         ) : null}
         {stop ? (
@@ -107,12 +108,12 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
               {stop.tone === "finding" ? null : <p className="body-2">Nothing was scored. Scan it again below, or try another address.</p>}
             </section>
             {/* Prefilled with the address that was entered (PRD-04 requirement 6; review 2026-11-20, UX-11) */}
-            <ScanForm initialUrl={scan.url} brandCheck={brandCheckAvailable()} />
+            <ScanForm initialUrl={scan.url} brandCheck={brandCheckAvailable()} ownership={ownershipEnabled()} />
           </>
         ) : null}
         {scan.status === "done" && scan.report ? (
           // The PDF panel sits just after "Fix these first" (review 2026-11-20 rank 9, Decision 4b, D-102).
-          <Report report={scan.report} enteredUrl={scan.url} scannedAt={scan.report.scorecard.fetchedAt} afterFixes={<PdfGate id={scan.id} initialError={pdfError} hubspot={hubspot} />} />
+          <Report report={scan.report} enteredUrl={scan.url} scannedAt={scan.report.scorecard.fetchedAt} afterFixes={<PdfGate id={scan.id} initialError={pdfError} hubspot={hubspot} ownership={!!scan.report.ownership} />} />
         ) : null}
       </main>
       <BrandFooter />

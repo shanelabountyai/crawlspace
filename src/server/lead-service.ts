@@ -1,3 +1,4 @@
+import { hubspotOwnershipFields } from "@/lib/ownership";
 import { pdfFileName, renderReportPdf } from "@/lib/report/pdf";
 import { PDF_GATE_TEXT } from "@/lib/report/words";
 import { hubspotFromEnv, type LeadSink } from "./hubspot";
@@ -32,7 +33,10 @@ export async function scanPdf(scans: ScanStore, id: string): Promise<PdfFile | n
   const r = scan.report;
   // The impostor check's full log goes only into the PDF, behind the gate (PRD-08 requirement 11)
   const impostor = r.citedSites ? await scans.impostorRecord(id) : null;
-  const bytes = await renderReportPdf({ finalUrl: r.finalUrl, enteredUrl: scan.url, scorecard: r.scorecard, fixList: r.fixList, crawl: r.crawl, impostor });
+  // The questionnaire's answers (PRD-09): only when the view has a result, i.e. answered and the flag on
+  const answers = r.ownership ? await scans.ownershipRecord(id) : null;
+  const ownership = r.ownership && answers ? { record: answers, summary: r.ownership } : null;
+  const bytes = await renderReportPdf({ finalUrl: r.finalUrl, enteredUrl: scan.url, scorecard: r.scorecard, fixList: r.fixList, crawl: r.crawl, impostor, ...(ownership ? { ownership } : {}) });
   return { bytes, fileName: pdfFileName(r.finalUrl, r.scorecard.fetchedAt) };
 }
 
@@ -105,7 +109,10 @@ export class LeadService {
       await this.leads.setHubSpot(lead.id, "no-consent");
       lead.hubspotStatus = "no-consent";
     } else if (this.sink) {
-      const r = await this.sink.submit(email, { pageUri, pageName: `Crawlspace report: ${scan.url}` });
+      // The questionnaire's results go with the email only when the scan has them and the flag is on (PRD-09 section 9)
+      const answers = scan.report.ownership ? await this.scans.ownershipRecord(scanId) : null;
+      const fields = answers && scan.report.ownership ? hubspotOwnershipFields(answers, scan.report.ownership) : [];
+      const r = await this.sink.submit(email, { pageUri, pageName: `Crawlspace report: ${scan.url}`, ...(fields.length ? { fields } : {}) });
       if (r.status === "sent") {
         await this.leads.setHubSpot(lead.id, "sent");
         lead.hubspotStatus = "sent";

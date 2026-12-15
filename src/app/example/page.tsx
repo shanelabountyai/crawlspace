@@ -7,6 +7,7 @@ import { ScanForm } from "@/app/components/ScanForm";
 import { EXAMPLE_TEXT } from "@/lib/report/words";
 import { loadExample } from "@/server/example";
 import { brandCheckAvailable } from "@/server/answer-engines";
+import { ownershipEnabled } from "@/server/ownership";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export default async function ExamplePage() {
           <h2 id="scan-yours" className="section-title" tabIndex={-1}>
             {EXAMPLE_TEXT.scanYours}
           </h2>
-          <ScanForm brandCheck={brandCheckAvailable()} />
+          <ScanForm brandCheck={brandCheckAvailable()} ownership={ownershipEnabled()} />
         </section>
       </main>
       <BrandFooter />

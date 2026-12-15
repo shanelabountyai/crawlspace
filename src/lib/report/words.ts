@@ -207,6 +207,8 @@ export const URL_ERRORS = {
   "scan-hourly": "The scanner has reached its hourly limit for new scans; try again later.",
   "scan-brand": "Enter a brand name of up to 100 characters, or leave it blank.",
   "scan-domains": "Enter up to 5 extra domains, like yourbrand.co.uk, separated by commas.",
+  // PRD-09 (flag off by default): only a scan form with the questionnaire can produce it. DRAFT, Shane edits.
+  "scan-ownership": "Answer every ownership question, or untick the box to scan without them.",
   failed: "Something went wrong; try again.",
 } as const;
 export type UrlErrorCode = keyof typeof URL_ERRORS;
@@ -231,6 +233,12 @@ export const PDF_GATE_TEXT = {
  * Proposed wording; Shane edits (PRD-04).
  */
 export const PDF_CONSENT_LABEL = "Also add my email to Lab Intelligence's contact list in HubSpot. Optional: the PDF downloads either way.";
+/**
+ * The same box when the report has ownership answers (PRD-09; review MF-1): the tick then also sends the scores and the
+ * answers, so the label says so. DRAFT, Shane edits.
+ */
+export const PDF_CONSENT_LABEL_OWNERSHIP =
+  "Also add my email, with this report's scores and my ownership answers, to Lab Intelligence's contact list in HubSpot. Optional: the PDF downloads either way.";
 
 export function pdfErrorCode(status: number, message?: string): UrlErrorCode {
   return status === 400 ? "pdf-email" : status === 429 ? (message === PDF_GATE_TEXT.limit ? "pdf-limit" : "pdf-busy") : status === 409 ? "pdf-not-ready" : status === 410 ? "pdf-expired" : "failed";
@@ -344,6 +352,7 @@ export function publicScanError(stored: string | null): string | null {
 export function scanErrorCode(status: number, message: string): UrlErrorCode {
   if (message === IMPOSTOR_FORM_TEXT.brandError) return "scan-brand";
   if (message === IMPOSTOR_FORM_TEXT.domainsError) return "scan-domains";
+  if (message === OWNERSHIP_FORM_TEXT.incomplete) return "scan-ownership";
   if (status === 429) return message === SCAN_LIMIT_TEXT.hourly ? "scan-hourly" : "scan-busy";
   if (/^refused:/i.test(message)) return "scan-refused";
   if (/too long/i.test(message)) return "scan-long";
@@ -446,3 +455,47 @@ export const IMPOSTOR_BRAND_SOURCE: Record<string, string> = {
   title: "from your home page title",
   domain: "from your domain name",
 };
+
+/**
+ * The ownership questionnaire's opt-in on the scan form (PRD-09 section 4). Shown only when
+ * CRAWLSPACE_OWNERSHIP_ENABLED=1 (off by default). DRAFT wording, Shane edits before turning the flag on. The questions
+ * and their answers are in src/lib/ownership/questionnaire.ts.
+ */
+export const OWNERSHIP_FORM_TEXT = {
+  optIn: "Also answer 10 questions about who owns agent readiness on your team",
+  optInHint:
+    "Optional. If you tick it, the questions appear below; answer all ten. Your report then adds an ownership score and, when the scan has a score, a combined band. Your answers are kept with this report, and anyone with the report's link can download them in the PDF. They go to Lab Intelligence's HubSpot only if you also tick that box when you download the PDF.",
+  legend: "Who owns agent readiness",
+  incomplete: "answer every ownership question, or untick the box to scan without them",
+  /** Shown before anything is sent when the browser runs JavaScript: which questions have no answer (review MF-4). */
+  missing: (nums: number[]) => `answer ownership question${nums.length === 1 ? "" : "s"} ${nums.length === 1 ? nums[0] : `${nums.slice(0, -1).join(", ")} and ${nums[nums.length - 1]}`}, or untick the box to scan without them`,
+} as const;
+
+/**
+ * The combined band on the report page and in the PDF (PRD-09 section 7). Shown only when the questionnaire was
+ * answered and the flag is on. DRAFT wording, Shane edits. Promises only what the app does: the PDF really holds every
+ * answer and a next step for each (src/lib/report/pdf.ts, drawOwnership).
+ */
+export const OWNERSHIP_TEXT = {
+  heading: "Agent-readiness diagnostic",
+  intro: (own: number, tech: number) =>
+    `Two halves in one band: your answers about who owns agent readiness count ${own}%, and this site's agent-readiness score counts ${tech}%.`,
+  bandLabel: "Combined band",
+  band: { strong: "Strong", developing: "Developing", early: "Early", "not-started": "Not started" } as Record<string, string>,
+  combinedLine: (score: string) => `Combined ${score} / 100`,
+  ownershipLabel: "Ownership (your answers)",
+  technicalLabel: "Agent-readiness score (this scan)",
+  weightOf: (pct: number) => `counts ${pct}%`,
+  noTechnical: "No check applied to this site, so there is no agent-readiness score to combine and no combined band. Your ownership score is shown on its own.",
+  caveat:
+    "The band sums up your own answers and this one scan. It is not a benchmark against other companies, and nobody checked the answers.",
+  scoreUnchanged: "The agent-readiness score above does not change with your answers.",
+  pdfPointer: "The PDF lists each of your answers by area, with the answer one step up the list for each.",
+  // PDF only
+  pdfHeading: "Who owns agent readiness",
+  pdfPillars: "By area",
+  pdfAnswer: "Your answer:",
+  pdfNext: "One step up the list:",
+  pdfTop: "This is the highest answer on the list.",
+  gateExtra: "It also lists each of your ownership answers, with the answer one step up the list.",
+} as const;
