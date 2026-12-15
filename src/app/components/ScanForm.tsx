@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { IMPOSTOR_FORM_TEXT, REPORT_TEXT } from "@/lib/report/words";
+import { IMPOSTOR_FORM_TEXT, OWNERSHIP_FORM_TEXT, REPORT_TEXT } from "@/lib/report/words";
+import { answerField, OWNERSHIP_QUESTIONS } from "@/lib/ownership";
 import { IMPOSTOR_PROMPTS_PER_ENGINE } from "@/server/limits"; // numbers only, no server code
 import { stopView } from "./present";
 import { withBasePath } from "@/lib/base-path";
@@ -11,7 +12,17 @@ import { withBasePath } from "@/lib/base-path";
  * Scan form (Form.dc.html, PhoneForm.dc.html). Posts natively without JS; with JS shows refusals in place.
  * `initialUrl` prefills the field where scanning the same site again is the next step (expired report, PRD-03).
  */
-export function ScanForm({ initialError, initialUrl, brandCheck = false }: { initialError?: string | null; initialUrl?: string; /** Offer the opt-in: only when an answer engine is configured (D-190). */ brandCheck?: boolean }) {
+export function ScanForm({
+  initialError,
+  initialUrl,
+  brandCheck = false,
+  ownership = false,
+}: {
+  initialError?: string | null;
+  initialUrl?: string;
+  /** Offer the opt-in: only when an answer engine is configured (D-190). */ brandCheck?: boolean;
+  /** Offer the ownership questionnaire (PRD-09): only with CRAWLSPACE_OWNERSHIP_ENABLED=1, off by default. */ ownership?: boolean;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [busy, setBusy] = useState(false);
@@ -23,10 +34,12 @@ export function ScanForm({ initialError, initialUrl, brandCheck = false }: { ini
     const url = String(form.get("url") ?? "");
     // The impostor opt-in (PRD-08): only sent when ticked, so an unticked form posts exactly what it did before
     const extra = form.get("impostor") === "yes" ? { impostor: true, brand: String(form.get("brand") ?? ""), domains: String(form.get("domains") ?? "") } : {};
+    // The ownership questionnaire (PRD-09): only sent when its box is ticked; the server checks every answer
+    const own = ownership && form.get("ownership") === "yes" ? { ownership: Object.fromEntries(OWNERSHIP_QUESTIONS.map((q) => [q.id, form.get(answerField(q.id))])) } : {};
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(withBasePath("/api/scans"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, ...extra }) });
+      const res = await fetch(withBasePath("/api/scans"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url, ...extra, ...own }) });
       const data = (await res.json()) as { id?: string; error?: string };
       if (!res.ok || !data.id) {
         setError(data.error ?? `something went wrong (HTTP ${res.status})`);
@@ -102,6 +115,35 @@ export function ScanForm({ initialError, initialUrl, brandCheck = false }: { ini
           </div>
         </div>
       </fieldset>
+      ) : null}
+      {/* PRD-09, behind CRAWLSPACE_OWNERSHIP_ENABLED (off by default). Unticked by default; the questions show when the box is
+          ticked, by CSS (:has), so the plain form post works without JavaScript. Nothing is preselected. */}
+      {ownership ? (
+        <fieldset className="own-opt" data-testid="ownership-opt">
+          <legend className="sr-only">{OWNERSHIP_FORM_TEXT.legend}</legend>
+          <label className="own-check" htmlFor="ownership">
+            <input id="ownership" name="ownership" type="checkbox" value="yes" defaultChecked={false} aria-describedby="ownership-hint" data-testid="ownership-optin" />
+            <span>{OWNERSHIP_FORM_TEXT.optIn}</span>
+          </label>
+          <p className="meta" id="ownership-hint">
+            {OWNERSHIP_FORM_TEXT.optInHint}
+          </p>
+          <div className="own-fields">
+            {OWNERSHIP_QUESTIONS.map((q, i) => (
+              <fieldset key={q.id} className="own-q" data-testid={`own-q-${q.id}`}>
+                <legend className="own-q-legend">
+                  {i + 1}. {q.prompt}
+                </legend>
+                {q.options.map((o, j) => (
+                  <label key={j} className="own-a">
+                    <input type="radio" name={answerField(q.id)} value={String(j)} />
+                    <span>{o.label}</span>
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
+        </fieldset>
       ) : null}
       {msg ? (
         <div className="callout bad form-error" id="scan-error">

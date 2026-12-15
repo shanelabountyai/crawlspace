@@ -5,6 +5,7 @@ import { enteredDeepPath, FIX_SOURCE_TEXT, REPORT_TEXT } from "@/lib/report/word
 import type { ReportView } from "@/server/store";
 import { formatWhen, hostOf, LABEL_TEXT, readinessFor, SITE_TYPE_SOURCE, SITE_TYPE_WORD, STATUS, toneClass } from "./present";
 import { ImpostorSection } from "./ImpostorSection";
+import { OwnershipSection } from "./OwnershipSection";
 import { StatusGlyph } from "./StatusGlyph";
 
 const SOURCE_TEXT = FIX_SOURCE_TEXT;
@@ -111,6 +112,9 @@ export function Report({
           ) : null}
         </div>
       </section>
+
+      {/* PRD-09: only when the ownership questionnaire was answered and the flag is on; otherwise nothing at all */}
+      {report.ownership ? <OwnershipSection summary={report.ownership} /> : null}
 
       <section aria-labelledby="cat-h" className="stack">
         <h2 id="cat-h" className="section-title">
