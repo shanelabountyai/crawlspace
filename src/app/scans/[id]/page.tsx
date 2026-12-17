@@ -11,6 +11,7 @@ import { scanScreenNow } from "@/app/components/scan-screen";
 import { ScanProgress } from "@/app/components/ScanProgress";
 import { formatScore } from "@/lib/report/grade";
 import { REPORT_TEXT, SCAN_SCREEN_TEXT, urlErrorText } from "@/lib/report/words";
+import { brandCheckAvailable } from "@/server/answer-engines";
 import { getLeadService, getScanService } from "@/server/scan-service";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
         {view.screen === "expired" || view.screen === "stale" ? (
           <>
             <ScanEnded kind={view.screen} url={scan.url} />
-            <ScanForm initialUrl={scan.url} />
+            <ScanForm initialUrl={scan.url} brandCheck={brandCheckAvailable()} />
           </>
         ) : null}
         {stop ? (
@@ -106,7 +107,7 @@ export default async function ScanPage({ params, searchParams }: { params: Promi
               {stop.tone === "finding" ? null : <p className="body-2">Nothing was scored. Scan it again below, or try another address.</p>}
             </section>
             {/* Prefilled with the address that was entered (PRD-04 requirement 6; review 2026-11-20, UX-11) */}
-            <ScanForm initialUrl={scan.url} />
+            <ScanForm initialUrl={scan.url} brandCheck={brandCheckAvailable()} />
           </>
         ) : null}
         {scan.status === "done" && scan.report ? (

@@ -387,6 +387,9 @@ export const IMPOSTOR_TEXT = {
   } as Record<string, string>,
   failed: (n: number) => `${countOf(n, "question", "questions")} got no answer.`,
   noneFlagged: "None of the sites they cited resembled your brand or your domains without being on your list.",
+  /** Not a clean result: nothing came back to compare (review 2026-12-12, D-193). */
+  noAnswers: "None of the questions got an answer, so there is nothing to compare with your list. This says nothing about your brand.",
+  noCitations: "The answers cited no sites, so there is nothing to compare with your list.",
   flaggedCount: (n: number) =>
     n === 1
       ? "1 cited site is not on your list of domains and its address resembles your brand or one of your domains."
@@ -414,7 +417,7 @@ export const IMPOSTOR_TEXT = {
     "Check each address letter by letter. If it is yours, add it to your list of domains next time you scan.",
     "If it is not yours, ask your registrar, or the registrar of that domain, for an abuse review.",
     "Consider registering the obvious look-alikes of your own domain.",
-    "Publish your official addresses for login, refunds and support on your own site, and list them in llms.txt and in your Organization structured data (sameAs), which Crawlspace already checks.",
+    "Publish your official addresses for login, refunds and support on your own site, and list them in llms.txt and in your Organization structured data (sameAs). Crawlspace checks that llms.txt and Organization data are present, not which addresses they list.",
   ],
   todoLimit: "These steps make your own addresses easier to find. They do not guarantee that AI assistants stop citing other sites.",
   pdfPointer: "Every listed site and the full log of questions and answers are in the PDF.",
@@ -424,6 +427,17 @@ export const IMPOSTOR_TEXT = {
   pdfNoCitations: "no sources cited",
   verdict: { owned: "on your list", "look-alike": "not on your list; resembles your brand or domains", other: "other site" } as Record<string, string>,
 } as const;
+
+/**
+ * The bold outcome sentence of a finished check. "None of the sites they cited…" only when sites were cited: a run
+ * with no answers, or answers without sources, is not a clean result (review 2026-12-12, D-193).
+ */
+export function impostorOutcome(f: { answered: number; counts: Record<string, number>; flaggedCount: number }): string {
+  if (f.flaggedCount > 0) return IMPOSTOR_TEXT.flaggedCount(f.flaggedCount);
+  if (f.answered === 0) return IMPOSTOR_TEXT.noAnswers;
+  if (Object.values(f.counts).reduce((a, b) => a + b, 0) === 0) return IMPOSTOR_TEXT.noCitations;
+  return IMPOSTOR_TEXT.noneFlagged;
+}
 
 export const IMPOSTOR_BRAND_SOURCE: Record<string, string> = {
   visitor: "as you entered it",

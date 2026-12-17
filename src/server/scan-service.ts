@@ -93,13 +93,18 @@ export class ScanService {
       throw e;
     }
     const limits = opts.operator ? {} : (this.deps.limits ?? {});
-    const reuseMs = opts.impostor ? 0 : (limits.reuseWindowMs ?? 0);
+    // A ticked check asks again only when there is an engine to ask; with none (production, D-174) the same-address
+    // window of D-129 still protects the scanned site (review 2026-12-12, D-190)
+    const asksEngine = !!opts.impostor && (this.deps.impostor?.engines.length ?? 0) > 0;
+    const reuseMs = asksEngine ? 0 : (limits.reuseWindowMs ?? 0);
+    // Ticked scans are remembered apart, so a ticked scan is never handed to a later unticked submit
+    const reuseKey = opts.impostor ? `${url}\n#check` : url;
     for (;;) {
-      const hit = reuseMs > 0 ? this.recent.get(url) : undefined;
+      const hit = reuseMs > 0 ? this.recent.get(reuseKey) : undefined;
       if (!hit || this.now() - hit.at >= reuseMs) break;
       try {
         const id = await hit.id;
-        if (this.recent.get(url) === hit) return { ok: true, id, url, reused: true };
+        if (this.recent.get(reuseKey) === hit) return { ok: true, id, url, reused: true };
       } catch {
         // the row it pointed at could not be written; look again
       }
@@ -117,7 +122,7 @@ export class ScanService {
     const entry: Recent = { at: now, id: creating };
     if (reuseMs > 0) {
       for (const [k, v] of this.recent) if (now - v.at >= reuseMs) this.recent.delete(k);
-      this.recent.set(url, entry);
+      this.recent.set(reuseKey, entry);
     }
     let id: string;
     try {
@@ -125,7 +130,7 @@ export class ScanService {
     } catch (e) {
       this.pending--;
       for (const give of giveBack) give?.();
-      if (this.recent.get(url) === entry) this.recent.delete(url);
+      if (this.recent.get(reuseKey) === entry) this.recent.delete(reuseKey);
       throw e;
     }
     entry.scanId = id;
@@ -145,7 +150,7 @@ export class ScanService {
 
   /** A failed scan is not handed out again for the same address: the next submit crawls afresh (D-129). */
   private forget(id: string, url: string): void {
-    if (this.recent.get(url)?.scanId === id) this.recent.delete(url);
+    for (const key of [url, `${url}\n#check`]) if (this.recent.get(key)?.scanId === id) this.recent.delete(key);
   }
 
   /**
@@ -190,7 +195,7 @@ export class ScanService {
       let impostor = null;
       if (impostorReq && snapshot) {
         try {
-          impostor = await (this.deps.impostor ?? NO_ENGINES).run(impostorReq, snapshot, client);
+          impostor = await (this.deps.impostor ?? NO_ENGINES).run(impostorReq, snapshot, client, url);
         } catch (e) {
           this.log(`crawlspace: the impostor check of scan ${id} failed`, e);
         }

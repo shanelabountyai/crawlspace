@@ -30,34 +30,34 @@ test("the opt-in is unticked by default and its two fields show only when ticked
   await expect(page.getByLabel("Your other domains (optional, up to 5)")).toBeVisible();
   await box.uncheck();
   await scan(page, BRINDLEWOOD, false);
-  await expect(page.getByTestId("impostor")).toHaveCount(0);
+  await expect(page.getByTestId("cited-sites")).toHaveCount(0);
 });
 
 test("ticked: the report shows how many cited sites are not on the list, the first with full evidence, no verdict words", async ({ page }) => {
   await scan(page, BRINDLEWOOD, true);
-  const section = page.getByTestId("impostor");
+  const section = page.getByTestId("cited-sites");
   await expect(section).toHaveAttribute("data-status", "done");
   await expect(section.getByRole("heading", { level: 2 })).toHaveText("What AI assistants cite for Brindlewood");
-  await expect(page.getByTestId("impostor-brand")).toContainText("Brand name used: Brindlewood (from your Organization structured data).");
-  await expect(page.getByTestId("impostor-brand")).toContainText("Your list of domains: brindlewood.test.");
-  await expect(page.getByTestId("impostor-asked")).toContainText("We asked Recorded answers (test fixture) 8 questions that customers ask");
-  await expect(page.getByTestId("impostor-count")).toHaveAttribute("data-count", "2");
-  await expect(page.getByTestId("impostor-count")).toHaveText("2 cited sites are not on your list of domains and their addresses resemble your brand or one of your domains.");
-  const first = page.getByTestId("impostor-first");
+  await expect(page.getByTestId("cited-brand")).toContainText("Brand name used: Brindlewood (from your Organization structured data).");
+  await expect(page.getByTestId("cited-brand")).toContainText("Your list of domains: brindlewood.test.");
+  await expect(page.getByTestId("cited-asked")).toContainText("We asked Recorded answers (test fixture) 8 questions that customers ask");
+  await expect(page.getByTestId("cited-count")).toHaveAttribute("data-count", "2");
+  await expect(page.getByTestId("cited-count")).toHaveText("2 cited sites are not on your list of domains and their addresses resemble your brand or one of your domains.");
+  const first = page.getByTestId("cited-first");
   await expect(first).toHaveAttribute("data-host", "brindlewood-refunds.example");
   await expect(first).toContainText("brindlewood-refunds.example: a site not on your list of domains, cited as a source for Brindlewood.");
   for (const part of ["Recorded answers (test fixture)", "How do I get a refund from Brindlewood?", "https://brindlewood-refunds.example/start", "open a request on the refunds page", "UTC"]) {
     await expect(first, part).toContainText(part);
   }
-  await expect(page.getByTestId("impostor-caveat")).toContainText("We did not visit these sites or check who owns them.");
-  await expect(page.getByTestId("impostor-todo").locator("li")).toHaveCount(4);
-  await expect(page.getByTestId("impostor-pdf-pointer")).toHaveText("Every listed site and the full log of questions and answers are in the PDF.");
+  await expect(page.getByTestId("cited-caveat")).toContainText("We did not visit these sites or check who owns them.");
+  await expect(page.getByTestId("cited-todo").locator("li")).toHaveCount(4);
+  await expect(page.getByTestId("cited-pdf-pointer")).toHaveText("Every listed site and the full log of questions and answers are in the PDF.");
   // requirement 11: the second host is only in the PDF
   await expect(section).not.toContainText("brindlewod.test");
   expect(await section.innerText()).not.toMatch(VERDICT_WORDS);
   // the score is the same section as ever; the check adds none (D-174 2a)
   await expect(page.getByTestId("overall-score")).toBeVisible();
-  const axe = await new AxeBuilder({ page }).include('[data-testid="impostor"]').analyze();
+  const axe = await new AxeBuilder({ page }).include('[data-testid="cited-sites"]').analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 });
 
@@ -74,11 +74,11 @@ test("the visitor's brand and extra domains are used; a bad domain list is refus
   await page.getByLabel("Your other domains (optional, up to 5)").fill("brindlewood-refunds.example");
   await page.getByRole("button", { name: "Scan my site" }).click();
   await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");
-  await expect(page.getByTestId("impostor-brand")).toContainText("Brand name used: Brindlewood (as you entered it).");
-  await expect(page.getByTestId("impostor-brand")).toContainText("Your list of domains: brindlewood.test, brindlewood-refunds.example.");
+  await expect(page.getByTestId("cited-brand")).toContainText("Brand name used: Brindlewood (as you entered it).");
+  await expect(page.getByTestId("cited-brand")).toContainText("Your list of domains: brindlewood.test, brindlewood-refunds.example.");
   // now owned, so one host is left, and it is the first one
-  await expect(page.getByTestId("impostor-count")).toHaveAttribute("data-count", "1");
-  await expect(page.getByTestId("impostor-first")).toHaveAttribute("data-host", "brindlewod.test");
+  await expect(page.getByTestId("cited-count")).toHaveAttribute("data-count", "1");
+  await expect(page.getByTestId("cited-first")).toHaveAttribute("data-host", "brindlewod.test");
 });
 
 test("without JavaScript the box and its fields work through the plain form post", async ({ browser }) => {
@@ -94,7 +94,7 @@ test("without JavaScript the box and its fields work through the plain form post
     await page.waitForTimeout(1000);
     await page.reload();
   }
-  await expect(page.getByTestId("impostor-count")).toHaveAttribute("data-count", "2");
+  await expect(page.getByTestId("cited-count")).toHaveAttribute("data-count", "2");
   await ctx.close();
 });
 
@@ -120,6 +120,6 @@ test("the PDF holds every listed site and the full log; the operator's rerun reu
   await page.getByTestId("rerun-notice").getByRole("link").click();
   await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");
   expect(page.url()).not.toContain(id);
-  await expect(page.getByTestId("impostor-asked")).toContainText("These are the answers stored with the original scan; the assistants were not asked again.");
-  await expect(page.getByTestId("impostor-count")).toHaveAttribute("data-count", "2");
+  await expect(page.getByTestId("cited-asked")).toContainText("These are the answers stored with the original scan; the assistants were not asked again.");
+  await expect(page.getByTestId("cited-count")).toHaveAttribute("data-count", "2");
 });

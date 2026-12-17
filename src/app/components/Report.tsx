@@ -201,7 +201,7 @@ export function Report({
       {afterFixes}
 
       {/* PRD-08: only when the visitor ticked the box; a report without it reads as "not run" and shows nothing */}
-      {report.impostor ? <ImpostorSection summary={report.impostor} /> : null}
+      {report.citedSites ? <ImpostorSection summary={report.citedSites} /> : null}
 
       <section aria-labelledby="checks-h" className="stack">
         <h2 id="checks-h" className="section-title">

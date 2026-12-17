@@ -1,4 +1,5 @@
 import type { AnswerEngine, EngineAnswer } from "@/lib/impostor";
+import { injectedDeps } from "./crawl-options";
 import { IMPOSTOR_ANSWER_TIMEOUT_MS } from "./limits";
 
 /**
@@ -62,4 +63,13 @@ export function enginesFromEnv(env: NodeJS.ProcessEnv = process.env): AnswerEngi
   const pplx = env.PERPLEXITY_API_KEY?.trim();
   if (pplx) engines.push(new PerplexityEngine(pplx));
   return engines;
+}
+
+/**
+ * Whether a ticked box can ask anything: false with no engine key (production, D-174), and then the form does not
+ * offer the box (review 2026-12-12, D-190). Here, not in scan-service, so pages that must not load the database (the
+ * example, D-161) can read it.
+ */
+export function brandCheckAvailable(): boolean {
+  return (injectedDeps()?.impostorEngines ?? enginesFromEnv()).length > 0;
 }

@@ -83,10 +83,22 @@ export function clipAround(text: string, url: string, host: string, max = EVIDEN
   return `${start > 0 ? "…" : ""}${text.slice(start, end)}${end < text.length ? "…" : ""}`;
 }
 
+/** A cited page as host and path, without its query. */
+function pageOf(url: string, host: string): string {
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`);
+    return `${host}${u.pathname.replace(/\/+$/, "")}`.slice(0, 200);
+  } catch {
+    return host;
+  }
+}
+
+
 /**
  * Classify every stored answer (requirement 9: computed on read, so a stored scan and an operator rerun of it read
  * the same way, and no engine is asked). Hosts are counted once each; flagged hosts are listed in the order first
- * cited, with every time they were cited.
+ * cited, with every time they were cited. A page on a shared hosting site that is listed for its path is counted and
+ * named as that page (host and path), not as the hosting site, which is someone else's (review 2026-12-12, D-192).
  */
 export function classifyRecord(record: ImpostorRecord, freeHostingHosts: readonly string[] = loadPanel().freeHostingHosts): ImpostorFindings {
   const ctx: ClassifyContext = { ownedDomains: record.ownedDomains, brand: record.brand, freeHostingHosts };
@@ -95,13 +107,13 @@ export function classifyRecord(record: ImpostorRecord, freeHostingHosts: readonl
   for (const a of record.answers) {
     for (const url of [...new Set(a.citations)]) {
       const c = classifyUrl(url, ctx);
-      const key = c.host || url;
+      const key = c.rule === "free-hosting-path" ? pageOf(url, c.host) : c.host || url;
       if (!seen.has(key)) seen.set(key, c.verdict);
       if (c.verdict !== "look-alike") continue;
       const ev: CitationEvidence = { engine: a.engine, question: a.question, askedAt: a.askedAt, url, clip: clipAround(a.text, url, c.host) };
-      const f = flagged.get(c.host);
+      const f = flagged.get(key);
       if (f) f.evidence.push(ev);
-      else flagged.set(c.host, { host: c.host, rule: c.rule!, evidence: [ev] });
+      else flagged.set(key, { host: key, rule: c.rule!, evidence: [ev] });
     }
   }
   const counts: Record<Verdict, number> = { owned: 0, "look-alike": 0, other: 0 };
