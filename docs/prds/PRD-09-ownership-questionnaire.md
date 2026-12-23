@@ -1,7 +1,7 @@
 # PRD-09 — Ownership questionnaire (the people half of the Agent-Readiness Diagnostic)
 
 Status: **Built behind a flag that is off by default** (2026-12-15, scheduled overnight run, branch
-`prd-09/ownership-questionnaire`, D-198 to D-209). Not deployed. With `CRAWLSPACE_OWNERSHIP_ENABLED` unset, production
+`prd-09/ownership-questionnaire`, D-200 to D-211). Not deployed. With `CRAWLSPACE_OWNERSHIP_ENABLED` unset, production
 behaves exactly as before (section 11). **Every sentence in quotes, every question and every band name is DRAFT for
 Shane to edit** before he sets the flag. Section 14 lists the decisions for Shane, each with the default that was built.
 
@@ -64,21 +64,21 @@ PDF." Ticking it shows the ten questions (CSS `:has`, so it works without JavaSc
 every question must be answered. With JavaScript the form names the unanswered questions before sending ("answer
 ownership questions 4 and 7, or untick the box to scan without them") and moves focus to the first one; without it,
 or through the API, the scan is refused with "answer every ownership question, or untick the box to scan without
-them" (D-199, D-209).
+them" (D-201, D-211).
 
 ## 5. Scoring rules (exact)
 
 All arithmetic is on integers, in **tenths of a point**; `roundHalfUpDiv(a, b) = floor((2a + b) / 2b)` for a ≥ 0,
 b > 0 (`src/lib/ownership/score.ts`).
 
-1. Each answer is worth its option index: 0, 1, 2 or 3 points. All ten questions weigh the same (D-199).
+1. Each answer is worth its option index: 0, 1, 2 or 3 points. All ten questions weigh the same (D-201).
 2. Ownership points P = the sum, 0 to 30. **Ownership score** O (tenths) = `roundHalfUpDiv(P × 1000, 30)`, shown with
    one decimal (O / 10).
 3. Area scores (PDF only) use the same rule within the area: People out of 12, Process out of 9, Accountability out of 9.
 4. Technical score T (tenths) = the scan's existing overall /100 score × 10, rounded to the nearest integer. It is
    only read. If the scan has no overall score (no check applied to the site), there is **no combined band** (rule 6).
 5. **Combined score** C (tenths) = `roundHalfUpDiv(60 × O + 40 × T, 100)`.
-6. **Bands**, the same scale for the ownership score and the combined score (D-201, DRAFT): **Strong** C ≥ 75.0;
+6. **Bands**, the same scale for the ownership score and the combined score (D-203, DRAFT): **Strong** C ≥ 75.0;
    **Developing** 50.0 ≤ C < 75.0; **Early** 25.0 ≤ C < 50.0; **Not started** C < 25.0. Floors are inclusive.
 7. Scores are computed on read from the stored answers and the stored /100 score (as PRD-08's classifier, D-177). A
    stored answer set of another questionnaire version reads as "not answered".
@@ -120,7 +120,7 @@ combine and no combined band. Your ownership score is shown on its own."
 **Behind the existing email gate (the PDF)**: a "Who owns agent readiness" section after the score box with the same
 band and halves, the score by area, then each question with "Your answer:" and "One step up the list:" (the next option on the
 same list, or "This is the highest answer on the list."). It is labelled as the next option, not as advice, because for
-some questions the next option is not something anyone would recommend (review, D-209). The per-question answers are never on the page or in the
+some questions the next option is not something anyone would recommend (review, D-211). The per-question answers are never on the page or in the
 public JSON (as PRD-08 requirement 11, D-183).
 
 All of this copy is **DRAFT for Shane** (`OWNERSHIP_FORM_TEXT`, `OWNERSHIP_TEXT` in `src/lib/report/words.ts`, the
@@ -135,7 +135,7 @@ answer:" lines and ten "One step up the list:" lines). Without answers the parag
 Nothing is emailed. The existing HubSpot consent box (PRD-03 requirement 5, D-132) still decides whether anything goes
 to HubSpot, but when the report has answers its label says what the tick now sends: "Also add my email, with this
 report's scores and my ownership answers, to Lab Intelligence's contact list in HubSpot. Optional: the PDF downloads
-either way." (review MF-1, D-209). Without answers the label is unchanged.
+either way." (review MF-1, D-211). Without answers the label is unchanged.
 
 The flag: `CRAWLSPACE_OWNERSHIP_ENABLED`. Unset or anything but `1`: no questionnaire on any form, the scan route
 ignores ownership fields, no section on the report, public JSON or PDF, and the HubSpot body is unchanged. Read at run
@@ -169,7 +169,7 @@ and adds them to the form before setting both flags (section 14, decision 6). A 
   call before turning the flag on.
 - Anyone with the report's link can enter any email at the gate and download the PDF with every answer (the gate does
   not verify who downloads, D-38); the form hint says so. With HubSpot on, the answers go onto the record of whoever
-  ticks the consent box, who may be a colleague the link was forwarded to, not the person who answered (D-209).
+  ticks the consent box, who may be a colleague the link was forwarded to, not the person who answered (D-211).
 - Stored **with the scan row only**: inside the report's `crawl` JSON under `ownership` (version and answers, nothing
   else), the D-182 pattern, so **no migration**. Removed from the crawl summary before any view is served.
 - Retention: emptied with the rest of the report after 90 days (D-131); the scan row, its score columns and leads are
@@ -219,21 +219,21 @@ and adds them to the form before setting both flags (section 14, decision 6). A 
 ## 14. Decisions for Shane (each built on its default)
 
 1. **Band names and floors.** Default: Strong ≥ 75, Developing ≥ 50, Early ≥ 25, Not started below, the same scale for
-   ownership and combined (D-201). Change in `BAND_FLOORS_TENTHS` and `OWNERSHIP_TEXT.band`; the worked examples'
+   ownership and combined (D-203). Change in `BAND_FLOORS_TENTHS` and `OWNERSHIP_TEXT.band`; the worked examples'
    tests then need new hand-checked values.
-2. **The ten questions and their options.** Default: as section 4 (D-199). Change in `questionnaire.ts` and bump
+2. **The ten questions and their options.** Default: as section 4 (D-201). Change in `questionnaire.ts` and bump
    `OWNERSHIP_VERSION` if a meaning changes.
-3. **Equal weights, every question required, no "don't know".** Default: yes (D-199). Alternatives: weight
+3. **Equal weights, every question required, no "don't know".** Default: yes (D-201). Alternatives: weight
    accountability higher; allow "not sure" as 0 points.
-4. **Where the questionnaire is offered.** Default: an opt-in on the scan form, answered with the scan (D-198).
+4. **Where the questionnaire is offered.** Default: an opt-in on the scan form, answered with the scan (D-200).
    Alternative: a step on the report page after the scan.
-5. **Free versus gated.** Default: band and both halves free, per-question answers and next steps in the PDF (D-204).
-6. **HubSpot properties.** Default: the six internal names in section 9, sent as text (D-205). You: create them as
+5. **Free versus gated.** Default: band and both halves free, per-question answers and next steps in the PDF (D-206).
+6. **HubSpot properties.** Default: the six internal names in section 9, sent as text (D-207). You: create them as
    contact properties, add them to the form, then set both flags.
-7. **Retention.** Default: the same 90 days as the report (D-202).
+7. **Retention.** Default: the same 90 days as the report (D-204).
 8. **Operator page.** Default: nothing new shown there. Alternative: a band column.
 9. **Should a weak half cap the band?** Default: no, the 60/40 rule alone (W5 already keeps a strong site with a weak
    team at Early). Alternative: no band above Developing while either half is below 50.
-10. **Rerun keeps the answers.** Default: yes (D-206).
+10. **Rerun keeps the answers.** Default: yes (D-208).
 11. **Turning it on.** Default: off. You: approve the copy, decide 1 to 6, then set `CRAWLSPACE_OWNERSHIP_ENABLED=1` on
     Render and restart.

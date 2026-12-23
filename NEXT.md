@@ -15,12 +15,12 @@
   existing gate; six `crawlspace_*` HubSpot fields appended only with HubSpot on, the consent tick, the flag and answers
   (mocked in tests; no HubSpot call). The /100 score, checks, weights, grades and every `expected.json` are unchanged.
 - **Worked examples:** 8 of 8 match (W1 to W8, every column pinned in `tests/unit/ownership-score.test.ts`).
-- **Decided:** D-198 to D-207 (build calls), D-208 (Shane's Oct 27 / Nov 21 choices as relayed by the prompt,
-  unverified in this repo), D-209 (review). Each is Shane's to change.
+- **Decided:** D-200 to D-209 (build calls), D-210 (Shane's Oct 27 / Nov 21 choices as relayed by the prompt,
+  unverified in this repo), D-211 (review). Each is Shane's to change.
 - **Review:** five fresh lens agents, then the product-owner ranking: 4 MUST-FIX, all fixed (HubSpot consent label now
   names the answers; the form hint no longer says "stored with this scan only"; a server test that compared measured
   TTFB text now compares ids, statuses and weights; the incomplete-questionnaire error is named, shown above the
-  questions and focuses the first gap). Security lens: no must-fix. Rest listed in D-209 and the PR.
+  questions and focuses the first gap). Security lens: no must-fix. Rest listed in D-211 and the PR.
 - **Gate before (main 2eb36f8, cloud sandbox, D-99 stub):** `npm ci` 0; lint 0; typecheck 0; `npm test` 915/915 in 50
   files; build 0; `npm run e2e` 50/50; base-path build 0; `npm run e2e:base-path` 7/7.
 - **Gate after (this branch):** lint 0; typecheck 0; `npm test` 978/978 in 53 files (63 new, all failing on main: the

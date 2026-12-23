@@ -32,7 +32,7 @@ Failed and partial checks become a ranked fix list (`src/lib/fixlist/`). With `A
 | `CRAWLSPACE_TRUSTED_PROXY_HOPS` | unset → trust no forwarded address | how many proxies in front of the app write to `X-Forwarded-For` (1 to 5); sign-in attempts, new scans and PDF downloads are then limited per client address (D-78, PRD-03); unset, all visitors share one bucket (5 new scans an hour). Set it only after checking on the host: too high is worse than unset (`docs/DEPLOY.md`) |
 | `CRAWLSPACE_HUBSPOT_ENABLED` | unset → off | `1` also submits PDF-gate emails to a HubSpot form (D-05, D-36), only when the visitor ticks the consent box (PRD-03) |
 | `HUBSPOT_PORTAL_ID`, `HUBSPOT_FORM_GUID` | unset | the HubSpot form, needed only when the flag is `1` |
-| `CRAWLSPACE_OWNERSHIP_ENABLED` | unset → off | `1` offers the optional ownership questionnaire on the scan form and adds the combined band (60 % ownership, 40 % the /100 score) to answered reports and their PDFs (PRD-09, D-203). Off: nothing changes. Wording is DRAFT; read PRD-09 section 14 first |
+| `CRAWLSPACE_OWNERSHIP_ENABLED` | unset → off | `1` offers the optional ownership questionnaire on the scan form and adds the combined band (60 % ownership, 40 % the /100 score) to answered reports and their PDFs (PRD-09, D-205). Off: nothing changes. Wording is DRAFT; read PRD-09 section 14 first |
 
 No variable can relax the SSRF guard (D-23, D-27).
 
