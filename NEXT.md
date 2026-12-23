@@ -32,11 +32,47 @@
 - **Not verified:** whether HubSpot accepts fields that are not on the form; how the questionnaire reads on a real
   phone; screen-reader behaviour beyond axe.
 
+- **2026-12-23, after the nightly merge loop reported a conflict (main 7 commits ahead):** main was merged into this
+  branch (no rebase, no force-push). Main's PR #34 had taken D-198 and D-199, so this PRD's rows moved to **D-200 to
+  D-211** (same content, every reference shifted by two). Main's changes were docs only, so no code changed; conflicts
+  in `NEXT.md`, `docs/DECISIONS.md` and `docs/prds/README.md` kept both sides.
+
 **Your hand steps:** (1) read PRD-09 and the PR; edit the DRAFT copy (`OWNERSHIP_FORM_TEXT`, `OWNERSHIP_TEXT`,
 `PDF_CONSENT_LABEL_OWNERSHIP` in `src/lib/report/words.ts`; the questions in `src/lib/ownership/questionnaire.ts`);
 (2) answer PRD-09 section 14, starting with the band names and floors; (3) if HubSpot will carry answers, create the six
 contact properties and add them to the form first; (4) merge the PR yourself; (5) deploy by hand; set
 `CRAWLSPACE_OWNERSHIP_ENABLED=1` on Render only after (1) to (3). Unset, a deploy changes nothing visible.
+
+## 2026-12-12 (scheduled run): project write-up (branch `docs/writeup-2026-12-11`, cut from main 575505b)
+
+- **Built (docs only):** `docs/BRIEF.md` ("Crawlspace in Brief", opens with the At a glance block) and
+  `docs/WRITEUP.md` (technical write-up). Every claim cites a D-row, PR or file; missing facts say "not verified".
+- **Decided:** D-198 (file names and format, because the countersign and speed-to-lead reference repos were not
+  attached to this run: 403); D-199 (draft PR, not merged, although D-148 would allow it; model-fit check not asked).
+- **Left open:** whether the format matches countersign PR #16; week-three return is "not designed for, not verified";
+  visitor and lead numbers do not exist in the repo.
+- **Gate:** no markdown lint script exists (`package.json`); `git diff --stat origin/main` shows only `docs/*.md` and
+  `NEXT.md`; `tests/unit/docs-links.test.ts` covers only `docs/DEMO.md`, which is unchanged. CI: pending at push;
+  the result is in the PR body.
+
+**Your hand steps:** read `docs/BRIEF.md` and `docs/WRITEUP.md`; rename them if countersign's names differ (D-198);
+merge the PR (production repo). D-198/D-199 were D-189/D-190 on this branch, renumbered at merge because main had taken those numbers. Nothing to deploy.
+
+## PR #35 merged and deployed (chat session, 2026-12-14, branch `docs/deploy-2026-12-14`)
+
+- **Merged:** PR #35 (PRD-08 post-merge review fixes) into `main` as merge commit 2eb36f8, at Shane's request in chat.
+  Its head was 05887ed, with `check` and `docker` both passing.
+- **Deployed:** by Shane, by hand, from the Render dashboard (Manual Deploy → Deploy latest commit), so `main` at
+  2eb36f8. No setting, environment variable or secret was changed. No engine key is on Render (D-174).
+- **Checked by Shane on the live site:** `https://assess.labintelligence.co/agent-readiness/api/health` answers
+  `{"status":"ok"}`; a scan from the public home page ran and its report opened.
+- **Not verified:** that the scan form shows no "Also check what AI assistants cite for my brand" box. With no engine
+  configured it should be hidden (D-190), but nobody reported looking. The rest of PRD-08's hand steps still stand:
+  the proposed wording in `src/lib/report/words.ts`, a legal read of it, and the vendors' terms before any live run.
+- Docs only: this entry. No code changed.
+
+**Your hand steps:** You: look at the live scan form once and confirm the brand-check box is not there. You: merge
+this pull request.
 **Next item:** none queued.
 
 ## PRD-08 post-merge review and fixes (scheduled run, 2026-12-12, branch `fix/prd-08-review-2026-12-12`)
