@@ -108,3 +108,17 @@ describe("no-JS error code", () => {
     expect(urlErrorText("scan-ownership")).toMatch(/ownership question/);
   });
 });
+
+describe("independent review 2026-12-24 (D-212)", () => {
+  // C-1: without JavaScript the refusal reloads the home page. The sentence says "or untick the box", so the box must
+  // be ticked and the questions on show; before the fix it came back unticked with the questions hidden.
+  it("C-1: a page loaded with the ownership error has the box ticked, so the questions the error names are visible", () => {
+    const html = renderToStaticMarkup(createElement(ScanForm, { ownership: true, initialError: urlErrorText("scan-ownership") }));
+    expect(html).toMatch(/<input[^>]*id="ownership"[^>]*checked=""/);
+    // any other error, or no error, leaves it unticked (D-200)
+    expect(renderToStaticMarkup(createElement(ScanForm, { ownership: true, initialError: "enter a website address" }))).not.toMatch(/id="ownership"[^>]*checked/);
+    expect(renderToStaticMarkup(createElement(ScanForm, { ownership: true }))).not.toMatch(/id="ownership"[^>]*checked/);
+    // flag off: the same error text changes nothing
+    expect(renderToStaticMarkup(createElement(ScanForm, { initialError: urlErrorText("scan-ownership") }))).not.toContain('name="ownership"');
+  });
+});
