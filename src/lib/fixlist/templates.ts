@@ -41,6 +41,11 @@ export const TEMPLATES: Record<string, Template> = {
     why: "A large share of the visible text only appears after JavaScript runs, so non-JavaScript agents see an almost empty page.",
     how: "Server-render the main content of each page (headings, descriptions, prices, dates). Keep JavaScript for interactivity rather than for producing the text itself.",
   },
+  B3: {
+    title: "State your service area and hours in plain text",
+    why: "Before asking for a visit, a customer or an agent acting for one needs to know whether you cover their address and when you are open. One or both are not stated in the page text we read. This check is a heuristic: it looks for common wording and can miss an unusual one.",
+    how: "On the home page, write one sentence that names the towns or counties you serve and one that gives your days and hours. If you offer emergency service, say when, for example nights and weekends. Use text, not an image or a map alone.",
+  },
   C1: {
     title: "Fix the JSON-LD structured data",
     why: "Structured data is the most reliable way for an agent to read facts, but some JSON-LD blocks are broken, missing, or only appear after JavaScript runs.",
@@ -60,6 +65,11 @@ export const TEMPLATES: Record<string, Template> = {
     title: "Describe your organization in structured data",
     why: "An Organization block tells agents who runs the site, which helps them trust and attribute what they read. It is missing or only appears after JavaScript runs.",
     how: "Add an Organization JSON-LD block (name, url, logo, contact point) to the home page HTML as served.",
+  },
+  C5: {
+    title: "Complete the local business data",
+    why: "Local business structured data gives your name, phone number, location and hours in a form a program can read without guessing. It is missing, incomplete or only present after JavaScript runs.",
+    how: "Add one JSON-LD block to the home page HTML as served, using the schema.org type that fits your trade (such as HVACBusiness, Plumber or Electrician, or LocalBusiness if none fits), with name, telephone, address or areaServed, and openingHoursSpecification.",
   },
   D1: {
     title: "Add a well-formed /llms.txt (proposed convention)",
@@ -90,6 +100,16 @@ export const TEMPLATES: Record<string, Template> = {
     title: "Move the CAPTCHA off the first step",
     why: "A CAPTCHA on the first cart or registration step stops agents before they can start.",
     how: "Remove the CAPTCHA from the first step; if you need bot protection, use invisible risk scoring and only challenge suspicious sessions at the final submit.",
+  },
+  E5: {
+    title: "Make the phone number a link people and agents can use",
+    why: "For a service business the phone is often the quickest way to get help. The number on your home page is missing, or is there in a form a program cannot use directly.",
+    how: "Put the number in the home page HTML as served, as a link: <a href=\"tel:+1...\"> with the number as its text. Do not rely on an image or a call widget that needs JavaScript.",
+  },
+  E6: {
+    title: "Give customers a simple form to request service",
+    why: "A form lets a customer, or an agent acting for one, ask for service without calling. We could not find one that is easy to reach and fill in. This check is a heuristic.",
+    how: "Link clearly from the home page to a contact, quote or booking form on your own site. Label every field, do not ask for an account, and keep any CAPTCHA off the first step.",
   },
   F1: {
     title: "Speed up the server response",

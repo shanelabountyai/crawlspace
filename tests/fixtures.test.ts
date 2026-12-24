@@ -9,7 +9,7 @@ describe("fixture sites", () => {
   it("has at least 8 fixtures covering every site type", () => {
     expect(fixtures.length).toBeGreaterThanOrEqual(8);
     const types = new Set(fixtures.map((f) => fixtureExpected(f).siteType));
-    expect([...types].sort()).toEqual(["ecommerce", "event", "other"]);
+    expect([...types].sort()).toEqual(["ecommerce", "event", "other", "service"]);
   });
 
   it.each(fixtures)("%s matches expected.json", (name) => {

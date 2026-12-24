@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { CHECKS } from "./checks/registry";
 import { CATEGORIES } from "./checks/types";
 import { loadAgents, STATUSES, type Agent } from "./rules";
 import { loadSnapshotFromDir, SiteTypeSchema, type Snapshot } from "./snapshot";
@@ -31,8 +32,17 @@ export function fixtureSnapshot(name: string): Snapshot {
   return loadSnapshotFromDir(join(SITES_DIR, name));
 }
 
+/** Checks that apply to local service businesses only (rubric v2). */
+const SERVICE_ONLY = CHECKS.filter((c) => c.appliesTo !== "all" && c.appliesTo.every((t) => t === "service")).map((c) => c.id);
+
+/**
+ * The expected scorecard. The service-only checks came after most fixtures were written, so an expected.json that does
+ * not name one expects "not-applicable" for it: the older files stay as they were, and each still proves that the new
+ * checks are N/A there (D-202).
+ */
 export function fixtureExpected(name: string): Expected {
-  return ExpectedSchema.parse(JSON.parse(readFileSync(join(SITES_DIR, name, "expected.json"), "utf8")));
+  const e = ExpectedSchema.parse(JSON.parse(readFileSync(join(SITES_DIR, name, "expected.json"), "utf8")));
+  return { ...e, checks: { ...Object.fromEntries(SERVICE_ONLY.map((id) => [id, "not-applicable" as const])), ...e.checks } };
 }
 
 export function fixtureAgents(): Agent[] {

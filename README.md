@@ -17,7 +17,7 @@ npm run build && npm run e2e           # Playwright: scans local fixture sites t
 npm run demo                           # build + the app with local fixture sites (see "Demo script")
 ```
 
-The web UI and the CLI share one path (`scanUrl` in `src/lib/crawl/pipeline.ts`): SSRF guard, polite crawl (CrawlspaceBot, robots.txt, ≤ 15 pages, 1 req/s per host, GET only), sandboxed headless Chromium, then the 18 checks and scoring. Scans run one at a time in the app process and are stored with their report in SQLite via Prisma (`prisma/schema.prisma`).
+The web UI and the CLI share one path (`scanUrl` in `src/lib/crawl/pipeline.ts`): SSRF guard, polite crawl (CrawlspaceBot, robots.txt, ≤ 15 pages, 1 req/s per host, GET only), sandboxed headless Chromium, then the 22 checks and scoring (4 of them only for local service businesses, D-200). Scans run one at a time in the app process and are stored with their report in SQLite via Prisma (`prisma/schema.prisma`).
 
 ## Fix list
 
