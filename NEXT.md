@@ -1,5 +1,38 @@
 # Crawlspace — next
 
+## 2026-12-24 (scheduled run): independent five-lens review of PR #37, PRD-09 (branch `prd-09/ownership-questionnaire`)
+
+- **Verdict: ready for Shane to merge with the flag off.** Not merged and not marked ready: the PR carries Shane's
+  hold (D-213). Nothing deployed. Report: `docs/reviews/PRD-09-REVIEW-2026-12-24.md`.
+- **Reviewed:** head 4b4ea4d (the preflight head, not moved) against main 123548e, through five lenses: correctness,
+  flag-off safety, security and privacy, product and UX, accessibility.
+- **Found:** 0 MUST-FIX, 7 SHOULD-FIX, 11 NOTE. **Fixed here (3 SHOULD-FIX), each in its own commit with a test:**
+  - B-1 `dc876c3`: `tests/server/ownership-route.test.ts` pins `POST /api/scans` with the flag off (fields never
+    read, no `ownership` key stored) and on.
+  - C-1 `9bed76a`, `cb24394`: the no-JS refusal page comes back with the box ticked and the questions shown.
+  - E-1 `eb15d71`: the questionnaire's radios are `required` (the form stays `noValidate`).
+- **Flag-off proof:** 17 surfaces (form, gate, report markup, PDF text, stored row, public JSON, HubSpot body)
+  rendered on main and on the branch were identical, byte for byte. Three scoring cases hand-checked (all weakest, all
+  strongest, mixed) and matched the code.
+- **Decided:** D-212 (ranking, what was fixed and left), D-213 (run setup; no merge).
+- **Left open, each needs Shane (review section 3):** a second submit button after question 10; an email-only retry if
+  HubSpot refuses the extra fields; the address and answers lost on Back and on the no-JS refusal; the section heading
+  and the no-score sentences. PRD-09 section 14, decisions 1 to 6, still stand.
+- **Not changed:** scoring, weights, bands, questions, stored shape, flag default, limits, `render.yaml`, the
+  `Dockerfile`, the schema, dependencies. No test deleted, skipped or weakened. No HubSpot or model call.
+- **Gate (cloud sandbox, D-99 stub):** `npm ci` exit 0; lint exit 0; typecheck exit 0; `npm test` 982/982 in 54 files
+  (978/978 in 53 on 4b4ea4d first); build exit 0; `npm run e2e` 52/52; `npm run e2e:ownership` 6/6; base-path build
+  exit 0; `npm run e2e:base-path` 7/7. `scripts/check-migrations.sh` and the Docker image were not run here (D-26,
+  D-71): CI decides them; its result is in the PR comment.
+- **Not verified:** whether HubSpot accepts fields that are not on the form; a real phone; a real screen reader; the
+  flag-on flow under a base path in a browser test (checked by hand with `curl` only); legal read of the wording.
+
+**Your hand steps:** You: read `docs/reviews/PRD-09-REVIEW-2026-12-24.md` section 3 and answer its decisions. You:
+merge PR #37 (the flag stays off, so a deploy changes nothing visible). You: to turn it on later, edit the DRAFT copy,
+create the six `crawlspace_*` contact properties in HubSpot and add them to the form, set
+`CRAWLSPACE_OWNERSHIP_ENABLED=1` in Render's Environment tab, then Manual Deploy → Deploy latest commit, and run one
+answered scan on the live site.
+
 ## PRD-09 written and built behind a flag: ownership questionnaire (scheduled run, 2026-12-15, branch `prd-09/ownership-questionnaire`)
 
 - **Hold: production repo. The draft PR waits for Shane; this run did not merge, and the nightly merge loop should
