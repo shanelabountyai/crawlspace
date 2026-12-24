@@ -121,4 +121,13 @@ describe("independent review 2026-12-24 (D-212)", () => {
     // flag off: the same error text changes nothing
     expect(renderToStaticMarkup(createElement(ScanForm, { initialError: urlErrorText("scan-ownership") }))).not.toContain('name="ownership"');
   });
+
+  // E-1: "answer all ten" was only in the hint; assistive technology was not told the groups are required
+  it("E-1: every question's radios are marked required (the form keeps noValidate, so the browser never blocks the post)", () => {
+    const html = renderToStaticMarkup(createElement(ScanForm, { ownership: true }));
+    const radios = html.match(/<input[^>]*type="radio"[^>]*>/g) ?? [];
+    expect(radios).toHaveLength(40);
+    for (const r of radios) expect(r).toContain('required=""');
+    expect(html).toMatch(/<form[^>]*novalidate=""/i);
+  });
 });

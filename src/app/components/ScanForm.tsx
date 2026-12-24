@@ -173,7 +173,8 @@ export function ScanForm({
                 </legend>
                 {q.options.map((o, j) => (
                   <label key={j} className="own-a">
-                    <input type="radio" name={answerField(q.id)} value={String(j)} />
+                    {/* required is for assistive technology; the form is noValidate, so the browser never blocks the post (review 2026-12-24 E-1) */}
+                    <input type="radio" name={answerField(q.id)} value={String(j)} required />
                     <span>{o.label}</span>
                   </label>
                 ))}
