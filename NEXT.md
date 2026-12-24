@@ -1,5 +1,33 @@
 # Crawlspace — next
 
+## Client audit report, batch command and re-scan comparison (chat-started run, 2026-12-24, branch `feat/audit-report-2026-12-24`, cut from main 123548e)
+
+- **Built:**
+  - `src/lib/audit/`: the client audit PDF (summary, what changed, ranked findings with evidence, fix plan in quick wins
+    and larger work, every check, method and limits) and the comparison of two scans. It shares the drawing code of
+    `src/lib/report/pdf.ts`; the free PDF is byte-for-byte the same for all 10 fixtures.
+  - `npm run audit:batch -- <file> [--previous <run folder>] [--out <folder>]` (`src/server/audit-batch.ts`): one PDF and one
+    `scan.json` per site, one `summary.csv`, in `audits/` (gitignored). `npm run audit:report -- <scan.json>` draws a PDF
+    again or compares two saved scans.
+  - `docs/AUDIT-OFFER.md`: the offer draft, with 11 open decisions. No prices.
+  - `src/server/csv.ts`: a negative number is no longer written as text (`-4.5`, not `'-4.5`). Text cells are guarded as before.
+- **Decided:** D-212 to D-219 (Claude's calls; each is Shane's to change). D-200 to D-211 are taken by open PR #37.
+- **Left open:** check A2 is "Not applicable" on every real site, because `rules/agents.json` is empty (D-10): settle it
+  before selling an audit. Prices, vertical, target list and use of the free scan in outreach are in the offer draft.
+- **Not done:** no real site was scanned. The batch ran against the local fixture server (in tests) and, from the command
+  line, only against addresses the guard refuses. No live model call. No independent review of this diff.
+- **Gate (cloud sandbox):** `npm ci` exit 0 (Prisma schema-engine stub, D-99); lint 0 errors; typecheck 0 errors;
+  `npm test` 982/982 in 52 files (915 in 50 on main); `npm run build` exit 0; `npm run e2e` 50/50; base-path build exit 0 and
+  `npm run e2e:base-path` 7/7. The default e2e ran before the one-line `csv.ts` change; everything else ran after it.
+  `scripts/check-migrations.sh` and the Docker job were not run here (D-26, D-71; no schema change); CI runs both.
+
+**Your hand steps:** (1) run `npm run audit:batch` on one site you own and read the PDF from start to end; (2) edit the
+wording (`src/lib/audit/words.ts`) and the quick/larger table (`src/lib/audit/effort.ts`); (3) answer the decisions in
+`docs/AUDIT-OFFER.md`, and move that file out of this public repo if you do not want it public; (4) merge the PR (production
+repo: this run did not). Nothing to deploy: the web app does not use any of this. PR #37 also edits `NEXT.md`,
+`docs/DECISIONS.md`, `README.md`, `package.json` and `pdf.ts`, so whichever merges second needs a small conflict fix.
+**Next item:** verify the AI agent list for A2 (D-10).
+
 ## 2026-12-12 (scheduled run): project write-up (branch `docs/writeup-2026-12-11`, cut from main 575505b)
 
 - **Built (docs only):** `docs/BRIEF.md` ("Crawlspace in Brief", opens with the At a glance block) and
