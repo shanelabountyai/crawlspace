@@ -107,3 +107,19 @@ test("without JavaScript: the box shows the questions by CSS and a complete form
   await expect(page.getByTestId("ownership-score")).toContainText("56.7 / 100");
   await ctx.close();
 });
+
+// Independent review 2026-12-24, C-1 (D-212): the refusal reloads the home page; the box is ticked again so the
+// questions the sentence names are on show.
+test("without JavaScript, ticked but incomplete: the error page shows the box ticked and the questions", async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: "http://127.0.0.1:7901" });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await page.getByLabel("Website address").fill(GOODSHOP);
+  await page.getByTestId("ownership-optin").check();
+  await page.getByRole("button", { name: "Scan my site" }).click();
+  await expect(page).toHaveURL(/\/\?error=scan-ownership#url$/);
+  await expect(page.locator("#scan-error")).toContainText("Answer every ownership question, or untick the box");
+  await expect(page.getByTestId("ownership-optin")).toBeChecked();
+  await expect(page.getByTestId(`own-q-${OWNERSHIP_QUESTIONS[0]!.id}`)).toBeVisible();
+  await ctx.close();
+});
