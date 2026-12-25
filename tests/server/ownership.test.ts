@@ -187,6 +187,39 @@ describe("through the scan service and the store", () => {
     expect(calls).toHaveLength(2);
   }, 120_000);
 
+  it("HubSpot refuses the questionnaire's fields (HTTP 4xx): the email is sent once more on its own; not on a 5xx, and never for a scan without answers (D-229)", async () => {
+    const d = db();
+    const scans = new ScanStore(d, undefined, { ownership: true });
+    const svc = new ScanService(scans, { crawl: { guard: testGuard } });
+    const plainId = await scan(svc);
+    const ownId = await scan(svc, { ownership: record() });
+    const calls: HttpRequest[] = [];
+    let refuse = 400;
+    // refuses any body that carries a crawlspace_ field, as a form without those properties might
+    const http: HttpPost = async (req) => {
+      calls.push(req);
+      return { status: req.body.includes("crawlspace_") ? refuse : 200 };
+    };
+    const leads = new LeadService(scans, new LeadStore(d), new HubSpotForms("123", "guid", http));
+    const first = await leads.requestPdf(ownId, "a@co.example", "https://x.example/scans/a", { consent: true });
+    expect(first.ok && first.lead.hubspotStatus).toBe("sent");
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.body).toContain("crawlspace_ownership_answers");
+    expect(JSON.parse(calls[1]!.body).fields).toEqual([{ objectTypeId: "0-1", name: "email", value: "a@co.example" }]);
+
+    // a 5xx says nothing about the fields: one call, recorded as failed, as before
+    refuse = 503;
+    const second = await leads.requestPdf(ownId, "b@co.example", "https://x.example/scans/a", { consent: true });
+    expect(second.ok && second.lead.hubspotStatus).toBe("failed");
+    expect(calls).toHaveLength(3);
+
+    // a scan without answers that HubSpot refuses is not retried: there is nothing to leave out
+    const all400 = new LeadService(scans, new LeadStore(d), new HubSpotForms("123", "guid", async (req) => (calls.push(req), { status: 400 })));
+    const third = await all400.requestPdf(plainId, "c@co.example", "https://x.example/scans/p", { consent: true });
+    expect(third.ok && third.lead.hubspotStatus).toBe("failed");
+    expect(calls).toHaveLength(4);
+  }, 120_000);
+
   it("flag off: the gate sends exactly the pre-PRD-09 body for an answered scan, and its PDF has no section", async () => {
     const d = db();
     const scans = new ScanStore(d); // flag off
