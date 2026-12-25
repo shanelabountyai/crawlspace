@@ -109,7 +109,7 @@ describe("no-JS error code", () => {
   });
 });
 
-describe("independent review 2026-12-24 (D-212)", () => {
+describe("independent review 2026-12-24 (D-227)", () => {
   // C-1: without JavaScript the refusal reloads the home page. The sentence says "or untick the box", so the box must
   // be ticked and the questions on show; before the fix it came back unticked with the questions hidden.
   it("C-1: a page loaded with the ownership error has the box ticked, so the questions the error names are visible", () => {

@@ -1,9 +1,92 @@
 # Crawlspace — next
 
+## PR #37 merged (chat session, 2026-12-24)
+
+- **Merged at Shane's request in chat:** PR #37 (PRD-09 ownership questionnaire), after main (with #40 and #39) was
+  merged into its branch. The questionnaire stays off: `CRAWLSPACE_OWNERSHIP_ENABLED` is unset.
+- **Renumbered:** this PR's review rows D-212 and D-213 are now D-227 and D-228, because main had taken D-212 to
+  D-226. D-200 to D-211 are unchanged.
+- **Still open, all Shane's:** the 11 decisions in PRD-09 section 14, every piece of DRAFT wording, the six HubSpot
+  properties, and a legal read of the consent wording, all before the flag goes on.
+- **Not deployed.**
+
+## Merge of #40 and #39 (chat session, 2026-12-24)
+
+- **Merged at Shane's request in chat:** PR #40 (service-business checks, rows renumbered to D-220 to D-225 first) and
+  then PR #39 (audit report), after main was merged into #39's branch.
+- **Fixed in that merge (D-226):** the audit had no plan group for B3, C5, E5 and E6 and refused a saved scan whose site
+  type came from wording. Both fixed; the offer doc and two audit sentences now cover service sites and 22 checks.
+- **Not merged:** PR #37 (PRD-09 ownership questionnaire). It is a draft marked "do not merge until Shane reviews", with
+  11 decisions and draft wording open. It keeps D-200 to D-211.
+- **Not deployed.** The live tool has neither change until Shane deploys by hand.
+- **Still unverified:** the service-site detection rule and `npm run audit:batch` have not been run on a real site.
+
+**Your hand steps:** deploy from Render when ready; run `npm run audit:batch` once on a site you own and read the PDF;
+review PR #37.
+
+## Client audit report, batch command and re-scan comparison (chat-started run, 2026-12-24, branch `feat/audit-report-2026-12-24`, cut from main 123548e)
+
+- **Built:**
+  - `src/lib/audit/`: the client audit PDF (summary, what changed, ranked findings with evidence, fix plan in quick wins
+    and larger work, every check, method and limits) and the comparison of two scans. It shares the drawing code of
+    `src/lib/report/pdf.ts`; the free PDF is byte-for-byte the same for all 10 fixtures.
+  - `npm run audit:batch -- <file> [--previous <run folder>] [--out <folder>]` (`src/server/audit-batch.ts`): one PDF and one
+    `scan.json` per site, one `summary.csv`, in `audits/` (gitignored). `npm run audit:report -- <scan.json>` draws a PDF
+    again or compares two saved scans.
+  - `docs/AUDIT-OFFER.md`: the offer draft, with 11 open decisions. No prices.
+  - `src/server/csv.ts`: a negative number is no longer written as text (`-4.5`, not `'-4.5`). Text cells are guarded as before.
+- **Decided:** D-212 to D-219 (Claude's calls; each is Shane's to change). D-200 to D-211 are taken by open PR #37.
+- **Left open:** check A2 is "Not applicable" on every real site, because `rules/agents.json` is empty (D-10): settle it
+  before selling an audit. Prices, vertical, target list and use of the free scan in outreach are in the offer draft.
+- **Not done:** no real site was scanned. The batch ran against the local fixture server (in tests) and, from the command
+  line, only against addresses the guard refuses. No live model call. No independent review of this diff.
+- **Gate (cloud sandbox):** `npm ci` exit 0 (Prisma schema-engine stub, D-99); lint 0 errors; typecheck 0 errors;
+  `npm test` 982/982 in 52 files (915 in 50 on main); `npm run build` exit 0; `npm run e2e` 50/50; base-path build exit 0 and
+  `npm run e2e:base-path` 7/7. The default e2e ran before the one-line `csv.ts` change; everything else ran after it.
+  `scripts/check-migrations.sh` and the Docker job were not run here (D-26, D-71; no schema change); CI runs both.
+
+**Your hand steps:** (1) run `npm run audit:batch` on one site you own and read the PDF from start to end; (2) edit the
+wording (`src/lib/audit/words.ts`) and the quick/larger table (`src/lib/audit/effort.ts`); (3) answer the decisions in
+`docs/AUDIT-OFFER.md`, and move that file out of this public repo if you do not want it public; (4) merge the PR (production
+repo: this run did not). Nothing to deploy: the web app does not use any of this. PR #37 also edits `NEXT.md`,
+`docs/DECISIONS.md`, `README.md`, `package.json` and `pdf.ts`, so whichever merges second needs a small conflict fix.
+**Next item:** verify the AI agent list for A2 (D-10).
+## Service-business checks (chat-started run, 2026-12-24, branch `feat/service-business-checks-2026-12-24`)
+
+- **Why:** Shane, in chat on 2026-12-24: add service checks before the first scans of local service sites (D-220).
+- **Built:** a new detected site type, `service` (HVAC, plumbing, electrical, garage door and similar), and four checks
+  scored only there: **B3** service area and hours in text (weight 2), **C5** local business data (4), **E5** phone link
+  (3), **E6** service request form (3). Rules table in `docs/PRD.md` section 3. Each has a standard fix, so no model is
+  needed. For a service site the crawler also reads the one page the home page links for requests (D-224). Two invented
+  fixture sites: `good-service` (100) and `poor-service` (52.1).
+- **Other sites:** scores do not change. The 10 older `expected.json` files are untouched and pass. Scored with the old
+  and the new code, those 10 fixtures and the saved eventoolkit example gave the same score, categories, site type and
+  evidence. Their reports do get four more N/A rows in "Every check" (22 rows, was 18).
+- **Decided:** D-220 (Shane: do it), D-221 (what counts as a service business), D-222 (weights, rubric version 2),
+  D-223 (C4 accepts trade types on service sites), D-224 (reading the request page), D-225 (sources). D-221 to D-225 are
+  Claude's calls. **Renumbered 2026-12-24 before merge (were D-200 to D-205):** open PR #37 holds D-200 to D-211 and
+  the audit-report PR #39 holds D-212 to D-219, so these rows took D-220 to D-225. Content unchanged.
+- **Gate (cloud sandbox):** `npm ci` exit 0 (with the D-99 Prisma stub; without it, exit 1, binaries.prisma.sh is
+  refused); lint 0 errors; typecheck 0 errors; `npm test` 976/976 in 52 files (915 in 50 before); `npm run build` exit 0;
+  `npm run e2e` 51/51; base-path build exit 0 and `npm run e2e:base-path` 7/7. Not run here: `scripts/check-migrations.sh`
+  and the Docker job (D-26, D-71; no schema change); CI decides them.
+- **Existing tests edited:** the list of site types (`tests/fixtures.test.ts`), the list of rendered-view checks
+  (`tests/crawl/render-failure.test.ts`), and the row count 18 to 22 (`e2e/scan.spec.ts`, `e2e/phase4.spec.ts`). None
+  pins a score. No test was removed or skipped.
+- **Left open:** the detection rule has not been tried on any real site; expect some misses in the first scans (D-221
+  lists them). The schema.org pages for LocalBusiness and HomeAndConstructionBusiness could not be opened (D-225).
+
+**Your hand steps:** (1) read and edit the **proposed wording**: the B3, C5, E5 and E6 entries in
+`src/lib/fixlist/templates.ts`, the titles and evidence sentences in `src/lib/checks/{b3,c5,e5,e6}-*.ts`,
+`SERVICE_NA_DETAIL` in `src/lib/service.ts`, and "Local service business" and "our best guess from the wording on the home
+page" in `src/lib/report/words.ts`; (2) look over the trade words in `rules/service-business.json` and the four weights;
+(3) merge the pull request (production repo, it waits for you) and deploy by hand; (4) check the site type on each of the
+first 10 scans before sending a score to anyone.
+**Next item:** none queued.
 ## 2026-12-24 (scheduled run): independent five-lens review of PR #37, PRD-09 (branch `prd-09/ownership-questionnaire`)
 
 - **Verdict: ready for Shane to merge with the flag off.** Not merged and not marked ready: the PR carries Shane's
-  hold (D-213). Nothing deployed. Report: `docs/reviews/PRD-09-REVIEW-2026-12-24.md`.
+  hold (D-228). Nothing deployed. Report: `docs/reviews/PRD-09-REVIEW-2026-12-24.md`.
 - **Reviewed:** head 4b4ea4d (the preflight head, not moved) against main 123548e, through five lenses: correctness,
   flag-off safety, security and privacy, product and UX, accessibility.
 - **Found:** 0 MUST-FIX, 7 SHOULD-FIX, 11 NOTE. **Fixed here (3 SHOULD-FIX), each in its own commit with a test:**
@@ -14,7 +97,7 @@
 - **Flag-off proof:** 17 surfaces (form, gate, report markup, PDF text, stored row, public JSON, HubSpot body)
   rendered on main and on the branch were identical, byte for byte. Three scoring cases hand-checked (all weakest, all
   strongest, mixed) and matched the code.
-- **Decided:** D-212 (ranking, what was fixed and left), D-213 (run setup; no merge).
+- **Decided:** D-227 (ranking, what was fixed and left), D-228 (run setup; no merge).
 - **Left open, each needs Shane (review section 3):** a second submit button after question 10; an email-only retry if
   HubSpot refuses the extra fields; the address and answers lost on Back and on the no-JS refusal; the section heading
   and the no-score sentences. PRD-09 section 14, decisions 1 to 6, still stand.

@@ -1,7 +1,7 @@
-/** CSV for the operator exports (D-40). Cells that a spreadsheet would run as a formula get a leading `'`. */
+/** CSV for the operator exports (D-40). Text that a spreadsheet would run as a formula gets a leading `'`; a number (-4.5) is left a number. */
 export function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

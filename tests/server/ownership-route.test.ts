@@ -1,4 +1,4 @@
-// PRD-09, independent review 2026-12-24 (finding B-1, D-212): POST /api/scans end to end, flag off and flag on.
+// PRD-09, independent review 2026-12-24 (finding B-1, D-227): POST /api/scans end to end, flag off and flag on.
 // The flag-off half pins what production does today: ownership fields in a request are never read, the scan is
 // accepted exactly as a plain one, and the stored report row holds no `ownership` key.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -3,13 +3,14 @@ import { REPORT_RETENTION_DAYS } from "@/server/limits"; // numbers only, no ser
 /**
  * Display words shared by the report page and the PDF (design pass, D-48..D-63). Presentation only.
  */
-export const SITE_TYPE_WORD: Record<string, string> = { ecommerce: "Ecommerce", event: "Events and ticketing", other: "Other" };
+export const SITE_TYPE_WORD: Record<string, string> = { ecommerce: "Ecommerce", event: "Events and ticketing", service: "Local service business", other: "Other" };
 
 export const SITE_TYPE_SOURCE: Record<string, string> = {
   override: "set for this scan",
   "jsonld-raw": "detected from structured data",
   "jsonld-rendered": "detected from structured data",
   "page-kinds": "detected from the pages found",
+  "service-wording": "our best guess from the wording on the home page",
   default: "nothing more specific detected",
 };
 

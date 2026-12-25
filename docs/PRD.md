@@ -32,7 +32,17 @@ Each check is a pure function over a **site snapshot** (fetched files + rendered
 | E | Actionability | primary CTA (add to cart / register) is a real `button`/`a` with an accessible name; forms have labels; guest path exists without forced account (heuristic, labelled as such); CAPTCHA on first step flagged |
 | F | Speed | TTFB and HTML size of the key pages (agents time out too) |
 
-Site types: `ecommerce`, `event`, `other` (auto-detected from structured data, overridable). N/A checks drop out of
+**Rubric v2 (2026-12-24, D-220 to D-225)** adds four checks, scored only for local service businesses such as HVAC,
+plumbing or electrical, and N/A on every other site:
+
+| Check | Weight | Pass | Partial | Fail |
+|---|---|---|---|---|
+| B3 Service area and hours are stated in text (heuristic) | 2 | both in the HTML as served | one of them, only after JavaScript, or an emergency claim that does not say when | neither |
+| C5 Local business data is complete | 4 | LocalBusiness or a trade type with name, telephone, address or areaServed, and hours | some missing, or only after JavaScript | none |
+| E5 Phone number is a real, readable link | 3 | a `tel:` link in the home page HTML as served | plain text, only after JavaScript, only on the request page, or only in structured data | none found |
+| E6 Service can be requested through a form (heuristic) | 3 | a labelled form on the home page or the linked page, no account, no CAPTCHA | some fields unlabelled, or a linked page with no form | CAPTCHA, forced account, an error page, or no form or link |
+
+Site types: `ecommerce`, `event`, `service`, `other` (auto-detected from structured data, page addresses and, for `service`, wording; overridable). N/A checks drop out of
 the score instead of counting as passes.
 
 **Score:** weighted percent per category and overall; weights in `rules/weights.json` (data, not code).

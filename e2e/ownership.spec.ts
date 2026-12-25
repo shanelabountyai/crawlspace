@@ -108,7 +108,7 @@ test("without JavaScript: the box shows the questions by CSS and a complete form
   await ctx.close();
 });
 
-// Independent review 2026-12-24, C-1 (D-212): the refusal reloads the home page; the box is ticked again so the
+// Independent review 2026-12-24, C-1 (D-227): the refusal reloads the home page; the box is ticked again so the
 // questions the sentence names are on show.
 test("without JavaScript, ticked but incomplete: the error page shows the box ticked and the questions", async ({ browser }) => {
   const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL: "http://127.0.0.1:7901" });

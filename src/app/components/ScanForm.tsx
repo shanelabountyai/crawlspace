@@ -68,7 +68,7 @@ export function ScanForm({
   // An ownership error is not about the address field (review S2): the address is not marked invalid for it
   const ownErr = ownership && !!error && /ownership question/i.test(error);
   // Loaded with that error (the no-JS refusal reloads the page): the box comes back ticked, so the questions the
-  // sentence names are on show and "or untick the box" is true (review 2026-12-24 C-1, D-212). Unticked otherwise.
+  // sentence names are on show and "or untick the box" is true (review 2026-12-24 C-1, D-227). Unticked otherwise.
   const ownReticked = ownership && !!initialError && /ownership question/i.test(initialError);
   return (
     <form className="scan-form" method="post" action={withBasePath("/api/scans")} onSubmit={onSubmit} noValidate aria-describedby={msg ? "scan-error" : undefined}>
