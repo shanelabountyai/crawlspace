@@ -27,7 +27,7 @@ export async function exampleFromDir(dir: string): Promise<ExampleReport> {
     report: {
       finalUrl: card.url,
       siteType: card.siteType,
-      rubricVersion: 1,
+      rubricVersion: card.rubricVersion,
       overall: card.overall,
       scorecard: card,
       fixList,

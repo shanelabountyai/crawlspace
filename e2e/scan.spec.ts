@@ -17,7 +17,7 @@ test("scans a good fixture shop end to end: crawl → score → report, nothing 
   await expect(page.getByTestId("site-type")).toHaveText("Ecommerce");
   await expect(page.getByTestId("final-url")).toHaveText(site("goodshop.test"));
   const rows = page.getByTestId("checks").locator("tbody tr");
-  await expect(rows).toHaveCount(18);
+  await expect(rows).toHaveCount(22);
   for (const id of ["A1", "A4", "B1", "B2", "C1", "C2", "C4", "D1", "D2", "E1", "E2", "E3", "E4", "F2"]) {
     await expect(rows.and(page.locator(`[data-check="${id}"]`)), id).toHaveAttribute("data-status", "pass");
   }
@@ -47,6 +47,16 @@ test("scans a walled fixture shop: failing checks get a validated fix list, inve
   const failing = await rows.evaluateAll((els) => els.filter((e) => ["fail", "partial"].includes(e.getAttribute("data-status") ?? "")).map((e) => e.getAttribute("data-check")));
   expect([...ids].sort()).toEqual([...failing].sort());
   await expect(page.getByTestId("fix-list")).not.toContainText("secret-sale");
+});
+
+test("scans local service businesses: the site type is named and the service checks are scored (D-220)", async ({ page }) => {
+  for (const [host, status] of [["goodservice.test", ["pass", "pass", "pass", "pass"]], ["poorservice.test", ["fail", "fail", "partial", "fail"]]] as const) {
+    await startScan(page, site(host));
+    await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");
+    await expect(page.getByTestId("site-type")).toHaveText("Local service business");
+    const rows = page.getByTestId("checks").locator("tbody tr");
+    for (const [i, id] of ["B3", "C5", "E5", "E6"].entries()) await expect(rows.and(page.locator(`[data-check="${id}"]`)), `${host} ${id}`).toHaveAttribute("data-status", status[i]!);
+  }
 });
 
 test("refuses private addresses before scanning (CS-03 through the UI)", async ({ page }) => {

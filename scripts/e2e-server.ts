@@ -24,6 +24,9 @@ async function main() {
   const base = (host: string) => `http://${host}:${SITES_PORT}`;
   sites.site("goodshop.test", fixtureRoutes("good-shop", base("goodshop.test")));
   sites.site("walledshop.test", fixtureRoutes("walled-shop", base("walledshop.test")));
+  // Two local service businesses (D-220): one done well, one with a CAPTCHA on an unlabelled request form
+  sites.site("goodservice.test", fixtureRoutes("good-service", base("goodservice.test")));
+  sites.site("poorservice.test", fixtureRoutes("poor-service", base("poorservice.test")));
   // An app served under /app/ on a host whose root answers 404 (PRD-07): scored with /app/ as its home page
   sites.site("subpathapp.test", { ...fixtureRoutes("subpath-app", base("subpathapp.test")), "/app": { status: 301, headers: { location: "/app/" } } });
   // robots.txt cases for the stopped-scan wording (PRD-04 requirement 5): only CrawlspaceBot named; the file answers 503

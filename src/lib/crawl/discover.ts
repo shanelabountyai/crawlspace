@@ -1,4 +1,5 @@
 import { collapse, nodesOfType, parse } from "../html";
+import { declaresTrade, readsAsTrade, REQUEST_TEXT } from "../service";
 import type { PageKind, SiteType } from "../snapshot";
 import { EVENT_TYPES, PRODUCT_TYPES } from "../sitetype";
 
@@ -8,6 +9,8 @@ const CART_URL = /\/(cart|basket|bag|checkout)(\/|$|\?)/i;
 const CART_TEXT = /\b(cart|basket|bag|checkout)\b/i;
 const REG_URL = /\/(register|registration|tickets?|rsvp|sign-?up|book(ing)?)(\/|$|\?)/i;
 const REG_TEXT = /\b(register|registration|get tickets|buy tickets|rsvp|sign up|book now)\b/i;
+const REQUEST_URL = /\/(?:contact(?:-us)?|request(?:-(?:a-)?(?:service|quote|estimate|appointment))?|schedule(?:-(?:service|online|an?-appointment))?|(?:get-a-|free-)?(?:quote|estimate)|book(?:ing|-(?:now|online|service))?|appointments?)(?:\.\w+)?\/?(?:\?|$)/i;
+const CONTACT_TEXT = /^(?:contact(?: us| me)?|get in touch)\b/i;
 const SKIP = /\.(jpe?g|png|gif|webp|svg|ico|pdf|zip|css|js|mp4|mp3|woff2?|xml|txt)(\?|$)/i;
 
 function bareHost(h: string): string {
@@ -75,16 +78,17 @@ export function urlKind(url: string): "product" | "event" | null {
 export function guessSiteType(homeHtml: string, candidates: string[]): SiteType {
   if (nodesOfType(homeHtml, EVENT_TYPES).length) return "event";
   if (nodesOfType(homeHtml, PRODUCT_TYPES).length) return "ecommerce";
+  if (declaresTrade(homeHtml)) return "service";
   const kinds = candidates.map(urlKind);
   const p = kinds.filter((k) => k === "product").length;
   const e = kinds.filter((k) => k === "event").length;
-  if (p === 0 && e === 0) return "other";
+  if (p === 0 && e === 0) return readsAsTrade(homeHtml) ? "service" : "other";
   return p >= e ? "ecommerce" : "event";
 }
 
 /** Up to `max` product or event URLs: links on the home page first (what the site promotes), then the sitemap. */
 export function pickKeyPages(siteType: SiteType, homeUrl: string, homeLinks: Link[], sitemapUrls: string[], max: number, allowed: (url: string) => boolean): { picked: string[]; skipped: string[] } {
-  if (siteType === "other") return { picked: [], skipped: [] };
+  if (siteType === "other" || siteType === "service") return { picked: [], skipped: [] };
   const want = siteType === "ecommerce" ? "product" : "event";
   const ordered = [...homeLinks.map((l) => l.url), ...sitemapUrls.filter((u) => sameSite(u, homeUrl))];
   const picked: string[] = [];
@@ -100,9 +104,34 @@ export function pickKeyPages(siteType: SiteType, homeUrl: string, homeLinks: Lin
   return { picked, skipped };
 }
 
-/** The cart or registration entry point linked from the home or key pages (same site only). */
+/**
+ * The link a service business's home page gives for asking for service: request wording first, then a request-like
+ * address, then "Contact". A link to another site counts only with request wording and only when the site has none of its
+ * own; it is never fetched. Used by the crawler (which page to read) and by E6 (what the home page offers).
+ */
+export function requestLink(html: string, base: string): (Link & { sameSite: boolean }) | null {
+  const home = normalise(base, base);
+  const links = extractLinks(html, base).filter((l) => l.url !== home && l.text.length <= 80);
+  const path = (l: Link) => new URL(l.url).pathname + new URL(l.url).search;
+  const own =
+    links.find((l) => l.text.length <= 40 && REQUEST_TEXT.test(l.text)) ?? links.find((l) => REQUEST_URL.test(path(l)) && !/contact/i.test(path(l))) ?? links.find((l) => CONTACT_TEXT.test(l.text) || REQUEST_URL.test(path(l)));
+  if (own) return { ...own, sameSite: true };
+  const $ = parse(html);
+  for (const el of $("a[href]").toArray()) {
+    const url = normalise($(el).attr("href") ?? "", base);
+    const text = collapse($(el).attr("aria-label") || $(el).text());
+    if (url && !sameSite(url, base) && text.length <= 80 && REQUEST_TEXT.test(text)) return { url, text, sameSite: false };
+  }
+  return null;
+}
+
+/** The cart, registration or service-request entry point linked from the home or key pages (same site only). */
 export function findActionLink(siteType: SiteType, pages: { url: string; html: string }[]): { url: string; kind: PageKind } | null {
   if (siteType === "other") return null;
+  if (siteType === "service") {
+    const link = pages[0] ? requestLink(pages[0].html, pages[0].url) : null;
+    return link?.sameSite ? { url: link.url, kind: "request" } : null;
+  }
   const [urlRe, textRe, kind]: [RegExp, RegExp, PageKind] = siteType === "ecommerce" ? [CART_URL, CART_TEXT, "cart"] : [REG_URL, REG_TEXT, "registration"];
   for (const p of pages) {
     const links = extractLinks(p.html, p.url).filter((l) => l.url !== p.url);

@@ -15,7 +15,7 @@ because the repo has none.
 2. **Every sentence in the PDF is proposed wording.** Read one sample report from start to end first. The new wording is in
    `src/lib/audit/words.ts`; the fix wording is in `src/lib/fixlist/templates.ts`.
 3. **The quick-win and larger-work groups are a judgement** (`src/lib/audit/effort.ts`, D-214). Check that you agree with
-   each of the 18 rows.
+   each of the 22 rows.
 
 ## 2. The audit (fixed price)
 
@@ -26,7 +26,7 @@ because the repo has none.
 | Summary | Score out of 100, a letter for each of six categories, how many checks passed, the first three things to fix |
 | Findings, ranked by impact | Each failed or partial check, why it matters, and what the scan found, with the page address |
 | Fix plan | Quick wins, then larger work, each with what to change |
-| Every check | All 18 checks and their result, including those that did not apply |
+| Every check | All 22 checks and their result, including those that did not apply |
 | Method and limits | How the site was read, which pages, how the score works, and what the audit does not tell you |
 
 **What the scan covers:** the home page, product or event pages, and the cart or registration page, up to 15 page

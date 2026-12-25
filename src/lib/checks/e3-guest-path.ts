@@ -3,6 +3,11 @@ import type { CheckDefinition, Evidence } from "./types";
 
 const GUEST_RE = /\b(guest checkout|check ?out as (a )?guest|continue as (a )?guest|register as (a )?guest|no account (needed|required))\b/i;
 
+/** Whether a page (or a piece of one) has a password box, and whether it offers a guest path. Shared with E6. */
+export function asksForAccount(html: string): { password: boolean; guest: boolean } {
+  return { password: parse(html)('input[type="password"]').length > 0, guest: GUEST_RE.test(visibleText(html)) };
+}
+
 export const e3GuestPath: CheckDefinition = {
   id: "E3",
   category: "E",
@@ -15,9 +20,7 @@ export const e3GuestPath: CheckDefinition = {
     const evidence: Evidence[] = [];
     let forced = 0;
     for (const p of actionPages) {
-      const $ = parse(p.renderedHtml);
-      const password = $('input[type="password"]').length > 0;
-      const guest = GUEST_RE.test(visibleText(p.renderedHtml));
+      const { password, guest } = asksForAccount(p.renderedHtml);
       if (password && !guest) {
         forced++;
         evidence.push({ url: p.url, selector: 'input[type="password"]', detail: "first step asks for a password and offers no guest option", passed: false });

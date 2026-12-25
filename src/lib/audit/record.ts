@@ -49,7 +49,7 @@ export const AuditRecordSchema = z.object({
     url: z.url(),
     fetchedAt: z.iso.datetime({ offset: true }),
     siteType: z.enum(SITE_TYPES),
-    siteTypeSource: z.enum(["override", "jsonld-raw", "jsonld-rendered", "page-kinds", "default"]),
+    siteTypeSource: z.enum(["override", "jsonld-raw", "jsonld-rendered", "page-kinds", "service-wording", "default"]),
     rubricVersion: z.number().int(),
     overall: score,
     categories: z.record(z.enum(CATEGORY_KEYS), score),

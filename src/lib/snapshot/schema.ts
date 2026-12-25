@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-export const SITE_TYPES = ["ecommerce", "event", "other"] as const;
+export const SITE_TYPES = ["ecommerce", "event", "service", "other"] as const;
 export const SiteTypeSchema = z.enum(SITE_TYPES);
 export type SiteType = z.infer<typeof SiteTypeSchema>;
 
-export const PAGE_KINDS = ["home", "product", "event", "cart", "registration", "other"] as const;
+export const PAGE_KINDS = ["home", "product", "event", "cart", "registration", "request", "other"] as const;
 export const PageKindSchema = z.enum(PAGE_KINDS);
 export type PageKind = z.infer<typeof PageKindSchema>;
 

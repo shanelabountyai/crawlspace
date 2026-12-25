@@ -1,5 +1,19 @@
 # Crawlspace — next
 
+## Merge of #40 and #39 (chat session, 2026-12-24)
+
+- **Merged at Shane's request in chat:** PR #40 (service-business checks, rows renumbered to D-220 to D-225 first) and
+  then PR #39 (audit report), after main was merged into #39's branch.
+- **Fixed in that merge (D-226):** the audit had no plan group for B3, C5, E5 and E6 and refused a saved scan whose site
+  type came from wording. Both fixed; the offer doc and two audit sentences now cover service sites and 22 checks.
+- **Not merged:** PR #37 (PRD-09 ownership questionnaire). It is a draft marked "do not merge until Shane reviews", with
+  11 decisions and draft wording open. It keeps D-200 to D-211.
+- **Not deployed.** The live tool has neither change until Shane deploys by hand.
+- **Still unverified:** the service-site detection rule and `npm run audit:batch` have not been run on a real site.
+
+**Your hand steps:** deploy from Render when ready; run `npm run audit:batch` once on a site you own and read the PDF;
+review PR #37.
+
 ## Client audit report, batch command and re-scan comparison (chat-started run, 2026-12-24, branch `feat/audit-report-2026-12-24`, cut from main 123548e)
 
 - **Built:**
@@ -27,6 +41,38 @@ wording (`src/lib/audit/words.ts`) and the quick/larger table (`src/lib/audit/ef
 repo: this run did not). Nothing to deploy: the web app does not use any of this. PR #37 also edits `NEXT.md`,
 `docs/DECISIONS.md`, `README.md`, `package.json` and `pdf.ts`, so whichever merges second needs a small conflict fix.
 **Next item:** verify the AI agent list for A2 (D-10).
+## Service-business checks (chat-started run, 2026-12-24, branch `feat/service-business-checks-2026-12-24`)
+
+- **Why:** Shane, in chat on 2026-12-24: add service checks before the first scans of local service sites (D-220).
+- **Built:** a new detected site type, `service` (HVAC, plumbing, electrical, garage door and similar), and four checks
+  scored only there: **B3** service area and hours in text (weight 2), **C5** local business data (4), **E5** phone link
+  (3), **E6** service request form (3). Rules table in `docs/PRD.md` section 3. Each has a standard fix, so no model is
+  needed. For a service site the crawler also reads the one page the home page links for requests (D-224). Two invented
+  fixture sites: `good-service` (100) and `poor-service` (52.1).
+- **Other sites:** scores do not change. The 10 older `expected.json` files are untouched and pass. Scored with the old
+  and the new code, those 10 fixtures and the saved eventoolkit example gave the same score, categories, site type and
+  evidence. Their reports do get four more N/A rows in "Every check" (22 rows, was 18).
+- **Decided:** D-220 (Shane: do it), D-221 (what counts as a service business), D-222 (weights, rubric version 2),
+  D-223 (C4 accepts trade types on service sites), D-224 (reading the request page), D-225 (sources). D-221 to D-225 are
+  Claude's calls. **Renumbered 2026-12-24 before merge (were D-200 to D-205):** open PR #37 holds D-200 to D-211 and
+  the audit-report PR #39 holds D-212 to D-219, so these rows took D-220 to D-225. Content unchanged.
+- **Gate (cloud sandbox):** `npm ci` exit 0 (with the D-99 Prisma stub; without it, exit 1, binaries.prisma.sh is
+  refused); lint 0 errors; typecheck 0 errors; `npm test` 976/976 in 52 files (915 in 50 before); `npm run build` exit 0;
+  `npm run e2e` 51/51; base-path build exit 0 and `npm run e2e:base-path` 7/7. Not run here: `scripts/check-migrations.sh`
+  and the Docker job (D-26, D-71; no schema change); CI decides them.
+- **Existing tests edited:** the list of site types (`tests/fixtures.test.ts`), the list of rendered-view checks
+  (`tests/crawl/render-failure.test.ts`), and the row count 18 to 22 (`e2e/scan.spec.ts`, `e2e/phase4.spec.ts`). None
+  pins a score. No test was removed or skipped.
+- **Left open:** the detection rule has not been tried on any real site; expect some misses in the first scans (D-221
+  lists them). The schema.org pages for LocalBusiness and HomeAndConstructionBusiness could not be opened (D-225).
+
+**Your hand steps:** (1) read and edit the **proposed wording**: the B3, C5, E5 and E6 entries in
+`src/lib/fixlist/templates.ts`, the titles and evidence sentences in `src/lib/checks/{b3,c5,e5,e6}-*.ts`,
+`SERVICE_NA_DETAIL` in `src/lib/service.ts`, and "Local service business" and "our best guess from the wording on the home
+page" in `src/lib/report/words.ts`; (2) look over the trade words in `rules/service-business.json` and the four weights;
+(3) merge the pull request (production repo, it waits for you) and deploy by hand; (4) check the site type on each of the
+first 10 scans before sending a score to anyone.
+**Next item:** none queued.
 
 ## 2026-12-12 (scheduled run): project write-up (branch `docs/writeup-2026-12-11`, cut from main 575505b)
 

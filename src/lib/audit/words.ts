@@ -24,7 +24,7 @@ export const AUDIT_TEXT = {
 
   plan: "Fix plan",
   planIntro:
-    "Quick wins usually need one file, tag, label or setting. Larger work usually touches page templates, the cart or registration flow, or hosting. The grouping is by kind of change; it is not an estimate for this site, so confirm it with whoever maintains the site.",
+    "Quick wins usually need one file, tag, label or setting. Larger work usually touches page templates, the cart, registration or request flow, or hosting. The grouping is by kind of change; it is not an estimate for this site, so confirm it with whoever maintains the site.",
   quick: "Quick wins",
   larger: "Larger work",
   noQuick: "No quick wins: every finding is larger work.",
@@ -57,7 +57,7 @@ export const AUDIT_TEXT = {
   notApplicable: "Not applicable",
 
   method: "Method and limits",
-  methodRead: `Crawlspace opened the site's home page and followed it to product or event pages and the cart or registration page where it found them, up to ${MAX_PAGES} page requests in all. It obeyed robots.txt, only read pages, submitted no form and signed in nowhere.`,
+  methodRead: `Crawlspace opened the site's home page and followed it to product or event pages and the cart, registration or service request page where it found them, up to ${MAX_PAGES} page requests in all. It obeyed robots.txt, only read pages, submitted no form and signed in nowhere.`,
   methodScore:
     "Each check has a fixed weight. A pass earns all of it, a partial pass earns part of it and a failure earns none. The scores are the share earned, out of 100. The same rules are used for every site, and no AI is used to score.",
   pagesRead: "Pages read:",
