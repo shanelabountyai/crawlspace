@@ -27,8 +27,17 @@ export interface SubmitContext {
    */
   fields?: { objectTypeId: "0-1"; name: string; value: string }[];
 }
-/** `httpStatus`: set when HubSpot answered and refused (not on a timeout or a network failure). */
-export type HubSpotResult = { status: "sent" } | { status: "failed"; error: string; httpStatus?: number };
+export type HubSpotResult = { status: "sent" } | { status: "failed"; error: string };
+
+/**
+ * The HTTP status when HubSpot answered 4xx, i.e. it refused the submission itself; null for a 5xx, a timeout, a network
+ * failure or a sent result. Read from the fixed error sentence `submit` writes, so the result's shape stays what it
+ * was (tests/server/hubspot.test.ts pins both).
+ */
+export function refusedStatus(r: HubSpotResult): number | null {
+  const m = r.status === "failed" ? /^HubSpot answered HTTP (4\d\d)$/.exec(r.error) : null;
+  return m ? Number(m[1]) : null;
+}
 
 export interface LeadSink {
   submit(email: string, ctx: SubmitContext): Promise<HubSpotResult>;
@@ -63,7 +72,7 @@ export class HubSpotForms implements LeadSink {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (res.status >= 200 && res.status < 300) return { status: "sent" };
-      return { status: "failed", error: `HubSpot answered HTTP ${res.status}`, httpStatus: res.status };
+      return { status: "failed", error: `HubSpot answered HTTP ${res.status}` };
     } catch (e) {
       const name = e instanceof Error ? e.name : "";
       return { status: "failed", error: name === "TimeoutError" || name === "AbortError" ? "HubSpot did not answer in time" : "could not reach HubSpot" };
