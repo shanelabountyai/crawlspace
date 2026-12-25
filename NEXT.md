@@ -1,5 +1,15 @@
 # Crawlspace — next
 
+## PR #37 merged (chat session, 2026-12-24)
+
+- **Merged at Shane's request in chat:** PR #37 (PRD-09 ownership questionnaire), after main (with #40 and #39) was
+  merged into its branch. The questionnaire stays off: `CRAWLSPACE_OWNERSHIP_ENABLED` is unset.
+- **Renumbered:** this PR's review rows D-212 and D-213 are now D-227 and D-228, because main had taken D-212 to
+  D-226. D-200 to D-211 are unchanged.
+- **Still open, all Shane's:** the 11 decisions in PRD-09 section 14, every piece of DRAFT wording, the six HubSpot
+  properties, and a legal read of the consent wording, all before the flag goes on.
+- **Not deployed.**
+
 ## Merge of #40 and #39 (chat session, 2026-12-24)
 
 - **Merged at Shane's request in chat:** PR #40 (service-business checks, rows renumbered to D-220 to D-225 first) and
@@ -73,6 +83,81 @@ page" in `src/lib/report/words.ts`; (2) look over the trade words in `rules/serv
 (3) merge the pull request (production repo, it waits for you) and deploy by hand; (4) check the site type on each of the
 first 10 scans before sending a score to anyone.
 **Next item:** none queued.
+## 2026-12-24 (scheduled run): independent five-lens review of PR #37, PRD-09 (branch `prd-09/ownership-questionnaire`)
+
+- **Verdict: ready for Shane to merge with the flag off.** Not merged and not marked ready: the PR carries Shane's
+  hold (D-228). Nothing deployed. Report: `docs/reviews/PRD-09-REVIEW-2026-12-24.md`.
+- **Reviewed:** head 4b4ea4d (the preflight head, not moved) against main 123548e, through five lenses: correctness,
+  flag-off safety, security and privacy, product and UX, accessibility.
+- **Found:** 0 MUST-FIX, 7 SHOULD-FIX, 11 NOTE. **Fixed here (3 SHOULD-FIX), each in its own commit with a test:**
+  - B-1 `dc876c3`: `tests/server/ownership-route.test.ts` pins `POST /api/scans` with the flag off (fields never
+    read, no `ownership` key stored) and on.
+  - C-1 `9bed76a`, `cb24394`: the no-JS refusal page comes back with the box ticked and the questions shown.
+  - E-1 `eb15d71`: the questionnaire's radios are `required` (the form stays `noValidate`).
+- **Flag-off proof:** 17 surfaces (form, gate, report markup, PDF text, stored row, public JSON, HubSpot body)
+  rendered on main and on the branch were identical, byte for byte. Three scoring cases hand-checked (all weakest, all
+  strongest, mixed) and matched the code.
+- **Decided:** D-227 (ranking, what was fixed and left), D-228 (run setup; no merge).
+- **Left open, each needs Shane (review section 3):** a second submit button after question 10; an email-only retry if
+  HubSpot refuses the extra fields; the address and answers lost on Back and on the no-JS refusal; the section heading
+  and the no-score sentences. PRD-09 section 14, decisions 1 to 6, still stand.
+- **Not changed:** scoring, weights, bands, questions, stored shape, flag default, limits, `render.yaml`, the
+  `Dockerfile`, the schema, dependencies. No test deleted, skipped or weakened. No HubSpot or model call.
+- **Gate (cloud sandbox, D-99 stub):** `npm ci` exit 0; lint exit 0; typecheck exit 0; `npm test` 982/982 in 54 files
+  (978/978 in 53 on 4b4ea4d first); build exit 0; `npm run e2e` 52/52; `npm run e2e:ownership` 6/6; base-path build
+  exit 0; `npm run e2e:base-path` 7/7. `scripts/check-migrations.sh` and the Docker image were not run here (D-26,
+  D-71): CI decides them; its result is in the PR comment.
+- **Not verified:** whether HubSpot accepts fields that are not on the form; a real phone; a real screen reader; the
+  flag-on flow under a base path in a browser test (checked by hand with `curl` only); legal read of the wording.
+
+**Your hand steps:** You: read `docs/reviews/PRD-09-REVIEW-2026-12-24.md` section 3 and answer its decisions. You:
+merge PR #37 (the flag stays off, so a deploy changes nothing visible). You: to turn it on later, edit the DRAFT copy,
+create the six `crawlspace_*` contact properties in HubSpot and add them to the form, set
+`CRAWLSPACE_OWNERSHIP_ENABLED=1` in Render's Environment tab, then Manual Deploy → Deploy latest commit, and run one
+answered scan on the live site.
+
+## PRD-09 written and built behind a flag: ownership questionnaire (scheduled run, 2026-12-15, branch `prd-09/ownership-questionnaire`)
+
+- **Hold: production repo. The draft PR waits for Shane; this run did not merge, and the nightly merge loop should
+  leave it.** Nothing deployed. `render.yaml`, the `Dockerfile`, the Prisma schema and dependencies are unchanged; no
+  migration.
+- **Written:** `docs/prds/PRD-09-ownership-questionnaire.md` (questions, exact scoring, 8 worked examples computed by
+  the code, the 60/40 combined band, DRAFT copy, gate, HubSpot fields by id, privacy and retention, non-goals,
+  acceptance, 11 decisions for Shane with defaults).
+- **Built, all behind `CRAWLSPACE_OWNERSHIP_ENABLED` (unset = off = production unchanged):** pure scoring in
+  `src/lib/ownership/` (10 behaviour questions, integer tenths, half-up); an unticked opt-in on the scan form that
+  reveals the questions (works without JavaScript); answers stored in the report's crawl JSON under `ownership`;
+  the combined band shown free after the score card; every answer with the option one step up in the PDF behind the
+  existing gate; six `crawlspace_*` HubSpot fields appended only with HubSpot on, the consent tick, the flag and answers
+  (mocked in tests; no HubSpot call). The /100 score, checks, weights, grades and every `expected.json` are unchanged.
+- **Worked examples:** 8 of 8 match (W1 to W8, every column pinned in `tests/unit/ownership-score.test.ts`).
+- **Decided:** D-200 to D-209 (build calls), D-210 (Shane's Oct 27 / Nov 21 choices as relayed by the prompt,
+  unverified in this repo), D-211 (review). Each is Shane's to change.
+- **Review:** five fresh lens agents, then the product-owner ranking: 4 MUST-FIX, all fixed (HubSpot consent label now
+  names the answers; the form hint no longer says "stored with this scan only"; a server test that compared measured
+  TTFB text now compares ids, statuses and weights; the incomplete-questionnaire error is named, shown above the
+  questions and focuses the first gap). Security lens: no must-fix. Rest listed in D-211 and the PR.
+- **Gate before (main 2eb36f8, cloud sandbox, D-99 stub):** `npm ci` 0; lint 0; typecheck 0; `npm test` 915/915 in 50
+  files; build 0; `npm run e2e` 50/50; base-path build 0; `npm run e2e:base-path` 7/7.
+- **Gate after (this branch):** lint 0; typecheck 0; `npm test` 978/978 in 53 files (63 new, all failing on main: the
+  modules do not exist there); build 0; `npm run e2e` 52/52 (2 new, flag off); `npm run e2e:ownership` 5/5 (new, flag
+  on); base-path build 0; `npm run e2e:base-path` 7/7. The first default e2e run failed 1 (`phase4.spec.ts:122`, 3
+  goodshop rows instead of 2) because the new flag-off spec scanned the same address; the new spec now scans
+  `crawlspace.test` and the existing test was not touched. `scripts/check-migrations.sh` and the Docker job were not
+  run here (no schema change; D-26, D-71): CI decides them.
+- **Not verified:** whether HubSpot accepts fields that are not on the form; how the questionnaire reads on a real
+  phone; screen-reader behaviour beyond axe.
+
+- **2026-12-23, after the nightly merge loop reported a conflict (main 7 commits ahead):** main was merged into this
+  branch (no rebase, no force-push). Main's PR #34 had taken D-198 and D-199, so this PRD's rows moved to **D-200 to
+  D-211** (same content, every reference shifted by two). Main's changes were docs only, so no code changed; conflicts
+  in `NEXT.md`, `docs/DECISIONS.md` and `docs/prds/README.md` kept both sides.
+
+**Your hand steps:** (1) read PRD-09 and the PR; edit the DRAFT copy (`OWNERSHIP_FORM_TEXT`, `OWNERSHIP_TEXT`,
+`PDF_CONSENT_LABEL_OWNERSHIP` in `src/lib/report/words.ts`; the questions in `src/lib/ownership/questionnaire.ts`);
+(2) answer PRD-09 section 14, starting with the band names and floors; (3) if HubSpot will carry answers, create the six
+contact properties and add them to the form first; (4) merge the PR yourself; (5) deploy by hand; set
+`CRAWLSPACE_OWNERSHIP_ENABLED=1` on Render only after (1) to (3). Unset, a deploy changes nothing visible.
 
 ## 2026-12-12 (scheduled run): project write-up (branch `docs/writeup-2026-12-11`, cut from main 575505b)
 

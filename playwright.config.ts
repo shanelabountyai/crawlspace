@@ -4,7 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   // The base-path flow needs its own build: playwright.base-path.config.ts, `npm run e2e:base-path` (D-103).
-  testIgnore: "base-path.spec.ts",
+  // The ownership questionnaire with its flag on runs on its own: playwright.ownership.config.ts, `npm run e2e:ownership` (PRD-09).
+  testIgnore: ["base-path.spec.ts", "ownership.spec.ts"],
   timeout: 120_000,
   expect: { timeout: 90_000 },
   fullyParallel: false,

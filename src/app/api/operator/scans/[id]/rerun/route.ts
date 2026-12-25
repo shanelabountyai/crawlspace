@@ -17,7 +17,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!old) return Response.json({ error: "no such scan" }, { status: 404 });
   // A scan that had the impostor check: the rerun re-classifies its stored answers and asks no engine (PRD-08 requirement 9)
   const record = await svc.store.impostorRecord(id);
-  const r = await svc.submit(old.url, { operator: true, ...(record ? { impostor: { rerunOf: record } } : {}) });
+  // Questionnaire answers describe the team, not the site: the rerun keeps them (PRD-09; null when the flag is off)
+  const ownership = await svc.store.ownershipRecord(id);
+  const r = await svc.submit(old.url, { operator: true, ...(record ? { impostor: { rerunOf: record } } : {}), ...(ownership ? { ownership } : {}) });
   const isJson = (req.headers.get("accept") ?? "").includes("application/json");
   if (!r.ok) return isJson ? Response.json({ error: r.error }, { status: r.status }) : new Response(null, { status: 303, headers: { location: withBasePath(`/operator?error=${scanErrorCode(r.status, r.error)}`) } });
   return isJson ? Response.json({ id: r.id, url: r.url }, { status: 201 }) : new Response(null, { status: 303, headers: { location: withBasePath(`/operator?rerun=${r.id}`) } });

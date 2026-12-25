@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { CrawlReport } from "@/lib/crawl";
 import type { FixList } from "@/lib/fixlist";
 import { classifyRecord, IMPOSTOR_STATUSES, type FlaggedHost, type ImpostorFindings, type ImpostorRecord } from "@/lib/impostor";
+import { readOwnershipRecord, summariseOwnership, type OwnershipRecord, type OwnershipSummary } from "@/lib/ownership";
 import { publicReason, publicScanError } from "@/lib/report/words";
 import type { Scorecard } from "@/lib/scan";
 import type { Db } from "./db";
@@ -39,6 +40,12 @@ export interface ReportView {
    * (requirement 6; review 2026-12-12, D-194).
    */
   citedSites?: ImpostorSummary;
+  /**
+   * The ownership questionnaire's result (PRD-09): bands and scores only, computed on read from the stored answers and
+   * the stored /100 score. Absent unless the questionnaire was answered and CRAWLSPACE_OWNERSHIP_ENABLED=1. The
+   * per-question answers are only in the PDF, behind the gate (PRD-09 section 7).
+   */
+  ownership?: OwnershipSummary;
 }
 
 /** The public part of the impostor findings (requirement 11). */
@@ -191,7 +198,12 @@ export function newScanId(): string {
 export const SCAN_ID_RE = /^[A-Za-z0-9_-]{16}$/;
 
 export class ScanStore {
-  constructor(private readonly db: Db, private readonly now: () => Date = () => new Date()) {}
+  constructor(
+    private readonly db: Db,
+    private readonly now: () => Date = () => new Date(),
+    /** `ownership`: show stored questionnaire answers (PRD-09). Off by default; production passes `ownershipEnabled()`. */
+    private readonly opts: { ownership?: boolean } = {},
+  ) {}
 
   async create(url: string): Promise<string> {
     const id = newScanId();
@@ -209,7 +221,8 @@ export class ScanStore {
    * The impostor record, when there is one, is stored inside the crawl column's JSON under `impostor` (D-182): no
    * migration, and retention empties it with the rest of the report.
    */
-  async markDone(id: string, card: Scorecard, fixList: FixList, crawl: CrawlSummary, impostor?: ImpostorRecord | null): Promise<void> {
+  /** Questionnaire answers (PRD-09), when given, go in the same JSON under `ownership`: the version and the answers only. */
+  async markDone(id: string, card: Scorecard, fixList: FixList, crawl: CrawlSummary, impostor?: ImpostorRecord | null, ownership?: OwnershipRecord | null): Promise<void> {
     const report = {
       finalUrl: card.url,
       siteType: card.siteType,
@@ -217,7 +230,11 @@ export class ScanStore {
       overall: card.overall,
       scorecard: JSON.stringify(clipScorecard(card)),
       fixList: JSON.stringify(clipFixList(fixList)),
-      crawl: JSON.stringify({ ...clipCrawl(crawl), ...(impostor ? { impostor: clipImpostor(impostor) } : {}) }),
+      crawl: JSON.stringify({
+        ...clipCrawl(crawl),
+        ...(impostor ? { impostor: clipImpostor(impostor) } : {}),
+        ...(ownership ? { ownership: { version: ownership.version, answers: { ...ownership.answers } } } : {}),
+      }),
     };
     await this.db.$transaction([
       this.db.report.upsert({ where: { scanId: id }, create: { scanId: id, ...report }, update: report }),
@@ -260,6 +277,18 @@ export class ScanStore {
     }
   }
 
+  /** The stored questionnaire answers (PDF, HubSpot mapping and operator rerun only); null when the flag is off (PRD-09). */
+  async ownershipRecord(id: string): Promise<OwnershipRecord | null> {
+    if (!this.opts.ownership || !SCAN_ID_RE.test(id)) return null;
+    const r = await this.db.report.findUnique({ where: { scanId: id }, select: { crawl: true } });
+    if (!r || !r.crawl) return null;
+    try {
+      return readOwnershipRecord((JSON.parse(r.crawl) as { ownership?: unknown }).ownership);
+    } catch {
+      return null;
+    }
+  }
+
   /** The full stored impostor record (PDF and operator rerun only; the public view has the summary). */
   impostorRecord(id: string): Promise<ImpostorRecord | null> {
     return impostorRecordOf(this.db, id);
@@ -270,9 +299,11 @@ export class ScanStore {
     const s = await this.db.scan.findUnique({ where: { id }, include: { report: true } });
     if (!s) return null;
     const expired = !!s.report && s.report.scorecard === "";
-    const stored = s.report && !expired ? (JSON.parse(s.report.crawl) as CrawlSummary & { impostor?: unknown }) : null;
-    const { impostor: rawImpostor, ...crawl } = stored ?? { impostor: undefined };
+    const stored = s.report && !expired ? (JSON.parse(s.report.crawl) as CrawlSummary & { impostor?: unknown; ownership?: unknown }) : null;
+    // `ownership` is always taken out of the crawl summary, so stored answers never reach the public JSON (PRD-09)
+    const { impostor: rawImpostor, ownership: rawOwnership, ...crawl } = stored ?? { impostor: undefined, ownership: undefined };
     const record = readImpostor(rawImpostor);
+    const ownership = this.opts.ownership && s.report ? readOwnershipRecord(rawOwnership) : null;
     const iso = (d: Date | null) => (d ? d.toISOString() : null);
     return {
       id: s.id,
@@ -293,6 +324,7 @@ export class ScanStore {
             fixList: JSON.parse(s.report.fixList) as FixList,
             crawl: clipCrawl(crawl as CrawlSummary), // rows stored before PRD-03 may hold raw error tails
             ...(record ? { citedSites: summariseImpostor(classifyRecord(record)) } : {}),
+            ...(ownership ? { ownership: summariseOwnership(ownership, s.report.overall) } : {}),
           }
         : null,
     };

@@ -78,6 +78,9 @@ async function main() {
   // Operator page on with a known demo password; HubSpot always off here (D-36: never called live by tests or the demo).
   process.env.CRAWLSPACE_OPERATOR_PASSWORD = DEMO_OPERATOR_PASSWORD;
   delete process.env.CRAWLSPACE_HUBSPOT_ENABLED;
+  // PRD-09: the flag is on only under playwright.ownership.config.ts, which also sets E2E_OWNERSHIP=1; a developer's
+  // shell cannot turn it on for the default or base-path suites (review NICE 6)
+  if (process.env.E2E_OWNERSHIP !== "1") delete process.env.CRAWLSPACE_OWNERSHIP_ENABLED;
   // The public origin for robots.txt, sitemap.xml and llms.txt (D-164): this harness's own address
   process.env.CRAWLSPACE_PUBLIC_ORIGIN = `http://127.0.0.1:${APP_PORT}`;
 

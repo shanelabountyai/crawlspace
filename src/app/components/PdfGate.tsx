@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { plainError } from "./present";
 import { withBasePath } from "@/lib/base-path";
-import { PDF_CONSENT_LABEL } from "@/lib/report/words";
+import { OWNERSHIP_TEXT, PDF_CONSENT_LABEL, PDF_CONSENT_LABEL_OWNERSHIP } from "@/lib/report/words";
 
 /**
  * The email gate in front of the PDF download (D-35, D-38; LeadStates.dc.html). The on-screen report stays free.
@@ -13,7 +13,18 @@ import { PDF_CONSENT_LABEL } from "@/lib/report/words";
  * may also go there. No tick, same PDF, and the email stays in Crawlspace only. With HubSpot off (the default) the box
  * is not shown, because nothing would be sent whatever it said.
  */
-export function PdfGate({ id, initialError, hubspot = false }: { id: string; initialError?: string | null; hubspot?: boolean }) {
+export function PdfGate({
+  id,
+  initialError,
+  hubspot = false,
+  ownership = false,
+}: {
+  id: string;
+  initialError?: string | null;
+  hubspot?: boolean;
+  /** The report has questionnaire answers (PRD-09): the PDF then lists them, so the gate may say so. */
+  ownership?: boolean;
+}) {
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -57,7 +68,10 @@ export function PdfGate({ id, initialError, hubspot = false }: { id: string; ini
     <section className="pdf-panel" aria-labelledby="pdf-h" data-testid="pdf-gate">
       <div className="pdf-copy">
         <h2 id="pdf-h">Take this report to your team</h2>
-        <p>The report above is free either way. Leave your email to download the full PDF, with every check and its evidence, ready to forward to your developer.</p>
+        <p>
+          The report above is free either way. Leave your email to download the full PDF, with every check and its evidence, ready to forward to your developer.
+          {ownership ? <> {OWNERSHIP_TEXT.gateExtra}</> : null}
+        </p>
       </div>
       <form className="pdf-form" method="post" action={withBasePath(`/api/scans/${id}/pdf`)} onSubmit={onSubmit} noValidate>
         <div className="field-row">
@@ -86,7 +100,7 @@ export function PdfGate({ id, initialError, hubspot = false }: { id: string; ini
         {hubspot ? (
           <label className="pdf-consent" htmlFor="pdf-consent">
             <input id="pdf-consent" name="consent" type="checkbox" value="yes" defaultChecked={false} data-testid="pdf-consent" />
-            <span>{PDF_CONSENT_LABEL}</span>
+            <span>{ownership ? PDF_CONSENT_LABEL_OWNERSHIP : PDF_CONSENT_LABEL}</span>
           </label>
         ) : null}
         {msg ? (
