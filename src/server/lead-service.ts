@@ -1,7 +1,7 @@
 import { hubspotOwnershipFields } from "@/lib/ownership";
 import { pdfFileName, renderReportPdf } from "@/lib/report/pdf";
 import { PDF_GATE_TEXT } from "@/lib/report/words";
-import { hubspotFromEnv, type LeadSink } from "./hubspot";
+import { hubspotFromEnv, refusedStatus, type LeadSink } from "./hubspot";
 import { HOUR_MS, PDF_PER_SCAN_PER_HOUR, WindowCounter, type PdfLimits } from "./limits";
 import { LeadStore, type LeadView, type ScanStore } from "./store";
 
@@ -112,7 +112,16 @@ export class LeadService {
       // The questionnaire's results go with the email only when the scan has them and the flag is on (PRD-09 section 9)
       const answers = scan.report.ownership ? await this.scans.ownershipRecord(scanId) : null;
       const fields = answers && scan.report.ownership ? hubspotOwnershipFields(answers, scan.report.ownership) : [];
-      const r = await this.sink.submit(email, { pageUri, pageName: `Crawlspace report: ${scan.url}`, ...(fields.length ? { fields } : {}) });
+      const ctx = { pageUri, pageName: `Crawlspace report: ${scan.url}` };
+      let r = await this.sink.submit(email, fields.length ? { ...ctx, fields } : ctx);
+      // HubSpot refused a submission that carried the questionnaire's fields (HTTP 4xx, e.g. a property that is not on
+      // the form): send the email alone, once, so the lead is not lost over the extra fields (Shane, 2026-12-24, D-229).
+      // Not on a timeout, a network failure or a 5xx: those say nothing about the fields. Without fields nothing changes.
+      const refused = fields.length ? refusedStatus(r) : null;
+      if (refused !== null) {
+        r = await this.sink.submit(email, ctx);
+        if (r.status === "sent") console.error(`crawlspace: HubSpot refused the ownership fields of scan ${scanId} (HTTP ${refused}); the email was sent without them`);
+      }
       if (r.status === "sent") {
         await this.leads.setHubSpot(lead.id, "sent");
         lead.hubspotStatus = "sent";

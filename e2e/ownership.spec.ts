@@ -123,3 +123,19 @@ test("without JavaScript, ticked but incomplete: the error page shows the box ti
   await expect(page.getByTestId(`own-q-${OWNERSHIP_QUESTIONS[0]!.id}`)).toBeVisible();
   await ctx.close();
 });
+
+// Shane, 2026-12-24 (D-229): a second submit button after question 10, so nobody scrolls back up past ten questions.
+test("the second submit button shows only with the questions and submits the same form", async ({ page }) => {
+  await page.goto("/");
+  const second = page.getByTestId("ownership-submit");
+  await expect(second).toBeHidden();
+  await page.getByLabel("Website address").fill(GOODSHOP);
+  await page.getByTestId("ownership-optin").check();
+  await expect(second).toBeVisible();
+  await expect(second).toHaveAccessibleName("Scan with my answers");
+  await answer(page, W4);
+  await second.click();
+  await expect(page).toHaveURL(/\/scans\/[A-Za-z0-9_-]{16}$/);
+  await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");
+  await expect(page.getByTestId("ownership")).toBeVisible();
+});

@@ -1,5 +1,28 @@
 # Crawlspace — next
 
+## PRD-09 review follow-ups: second submit button and HubSpot email-only retry (chat, 2026-12-24, branch `prd-09/review-followups-2026-12-24`, cut from the merged PR #37 head eefbeaf)
+
+- **Why:** Shane answered the five-lens review's decisions in chat (D-229): merge #37 now (done by the chat session,
+  main 73daa81), yes to a second submit button, yes to an email-only retry, no to carrying answers through the no-JS
+  refusal, the rest as recommended.
+- **Built, both only reachable with `CRAWLSPACE_OWNERSHIP_ENABLED=1` (still unset):**
+  - A second submit button after question 10, named "Scan with my answers" (DRAFT), inside the block that shows only
+    when the box is ticked.
+  - When HubSpot answers 4xx to a submission that carried the six `crawlspace_*` fields, the email is sent once more
+    on its own. No retry on a timeout, a network failure, a 5xx, or a scan without answers.
+- **Not changed:** scoring, weights, bands, questions, stored shape, the flag default, limits, `render.yaml`, the
+  `Dockerfile`, the schema, dependencies. No test deleted, skipped or weakened. No HubSpot or model call.
+- **Gate (cloud sandbox, D-99 stub):** lint exit 0; typecheck exit 0; `npm test` 1118/1118 in 58 files; build exit 0;
+  `npm run e2e` 53/53; `npm run e2e:ownership` 7/7 (1 new); base-path build exit 0; `npm run e2e:base-path` 7/7. The
+  e2e suites ran before the last commit, which only moved how the 4xx is read (`refusedStatus`); the unit suite, lint
+  and typecheck ran after it. A first unit run failed 1 of 1118 (`tests/server/hubspot.test.ts`: the retry had added a
+  field to the failed result); the result shape was put back and the test was not touched. CI is in the PR.
+- **Not verified:** what HubSpot actually answers when a field is not on the form (no HubSpot call was made); the
+  second button on a real phone.
+
+**Your hand steps:** You: merge the follow-up PR (production repo, it waits for you). You: before the flag goes on,
+edit the DRAFT copy including "Scan with my answers", and create the six HubSpot properties.
+
 ## PR #37 merged (chat session, 2026-12-24)
 
 - **Merged at Shane's request in chat:** PR #37 (PRD-09 ownership questionnaire), after main (with #40 and #39) was

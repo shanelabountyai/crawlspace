@@ -29,6 +29,16 @@ export interface SubmitContext {
 }
 export type HubSpotResult = { status: "sent" } | { status: "failed"; error: string };
 
+/**
+ * The HTTP status when HubSpot answered 4xx, i.e. it refused the submission itself; null for a 5xx, a timeout, a network
+ * failure or a sent result. Read from the fixed error sentence `submit` writes, so the result's shape stays what it
+ * was (tests/server/hubspot.test.ts pins both).
+ */
+export function refusedStatus(r: HubSpotResult): number | null {
+  const m = r.status === "failed" ? /^HubSpot answered HTTP (4\d\d)$/.exec(r.error) : null;
+  return m ? Number(m[1]) : null;
+}
+
 export interface LeadSink {
   submit(email: string, ctx: SubmitContext): Promise<HubSpotResult>;
 }

@@ -180,6 +180,11 @@ export function ScanForm({
                 ))}
               </fieldset>
             ))}
+            {/* A second submit after question 10, so a phone visitor does not scroll back up past ten questions
+                (Shane, 2026-12-24, D-229). Inside .own-fields: hidden with the questions while the box is unticked. */}
+            <button type="submit" className="btn btn-primary btn-lg own-submit" aria-disabled={busy || undefined} data-testid="ownership-submit">
+              {busy ? "Starting…" : OWNERSHIP_FORM_TEXT.submit}
+            </button>
           </div>
         </fieldset>
       ) : null}
