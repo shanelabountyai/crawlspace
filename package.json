@@ -16,6 +16,8 @@
     "test:watch": "vitest",
     "scan:fixture": "tsx scripts/scan-fixture.ts",
     "scan": "tsx scripts/scan.ts",
+    "audit:batch": "tsx scripts/audit-batch.ts",
+    "audit:report": "tsx scripts/audit-report.ts",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "e2e": "playwright test",

@@ -11,3 +11,5 @@ src/generated/
 data/
 test-results/
 playwright-report/
+# Client audits: site names and scan output never go in git (D-216)
+/audits/

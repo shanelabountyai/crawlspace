@@ -35,24 +35,24 @@ const BOTTOM = MARGIN + 34; // above the footer
 /** Design tokens (docs/design/Tokens.dc.html, light), the same values as globals.css (PRD-05 requirement 6). */
 const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const INK = hex(LIGHT_TOKENS.ink);
-const INK_2 = hex(LIGHT_TOKENS.ink2);
-const MUTED = hex(LIGHT_TOKENS.muted);
+export const INK_2 = hex(LIGHT_TOKENS.ink2);
+export const MUTED = hex(LIGHT_TOKENS.muted);
 const LINE = hex(LIGHT_TOKENS.line);
 const BAND = hex(LIGHT_TOKENS.panel);
 const BAND_ACCENT = hex(LIGHT_TOKENS.panelAction);
 const BAND_MUTED = hex(LIGHT_TOKENS.panelMuted);
 const WHITE = hex(LIGHT_TOKENS.surface);
-const TONES: Record<Tone, ReturnType<typeof rgb>> = {
+export const TONES: Record<Tone, ReturnType<typeof rgb>> = {
   good: hex(LIGHT_TOKENS.passFg),
   mid: hex(LIGHT_TOKENS.partialFg),
   bad: hex(LIGHT_TOKENS.failFg),
   na: hex(LIGHT_TOKENS.naFg),
 };
 /** "65.1 / 100", as the web page writes it (PRD-05 requirement 6; review 2026-11-20, DS-9). */
-const outOf100 = (score: number | null) => (formatScore(score) === "n/a" ? "n/a" : `${formatScore(score)} / 100`);
+export const outOf100 = (score: number | null) => (formatScore(score) === "n/a" ? "n/a" : `${formatScore(score)} / 100`);
 const READINESS: Record<Tone, string> = { good: "Ready", mid: "Partly ready", bad: "Not ready", na: "Nothing to score" };
-const STATUS_TEXT = { pass: "Pass", partial: "Partial", fail: "Fail", "not-applicable": "N/A" } as const;
-const STATUS_TONE = { pass: "good", partial: "mid", fail: "bad", "not-applicable": "na" } as const;
+export const STATUS_TEXT = { pass: "Pass", partial: "Partial", fail: "Fail", "not-applicable": "N/A" } as const;
+export const STATUS_TONE = { pass: "good", partial: "mid", fail: "bad", "not-applicable": "na" } as const;
 
 const REPLACEMENTS: [RegExp, string][] = [
   [/[‘’‚′]/g, "'"],
@@ -109,7 +109,8 @@ export function wrapText(text: string, font: PDFFont, size: number, width: numbe
   return lines.length ? lines : [""];
 }
 
-class Writer {
+/** Draws text down A4 pages. Shared with the client audit PDF (src/lib/audit/pdf.ts, D-213), so both documents look alike. */
+export class Writer {
   page!: PDFPage;
   y = TOP;
   readonly pages: PDFPage[] = [];
@@ -182,7 +183,8 @@ class Writer {
   }
 }
 
-function drawFrame(w: Writer, input: PdfReportInput) {
+/** The header band and footer on every page; call it last, when the page count is known. */
+export function drawFrame(w: Writer, input: { finalUrl: string }, tagline: string = BRAND.tagline) {
   const total = w.pages.length;
   w.pages.forEach((page, i) => {
     page.drawRectangle({ x: 0, y: PAGE_H - BAND_H, width: PAGE_W, height: BAND_H, color: BAND });
@@ -191,7 +193,7 @@ function drawFrame(w: Writer, input: PdfReportInput) {
     page.drawText(pdfSafe(BRAND.company), { x: MARGIN, y: baseline, size: 11, font: w.bold, color: WHITE });
     const trail = ` / ${BRAND.product}`;
     page.drawText(trail, { x: MARGIN + w.bold.widthOfTextAtSize(pdfSafe(BRAND.company), 11), y: baseline, size: 11, font: w.bold, color: BAND_ACCENT });
-    const right = pdfSafe(BRAND.tagline);
+    const right = pdfSafe(tagline);
     page.drawText(right, { x: PAGE_W - MARGIN - w.font.widthOfTextAtSize(right, 9), y: baseline, size: 9, font: w.font, color: BAND_MUTED });
 
     page.drawLine({ start: { x: MARGIN, y: MARGIN + 22 }, end: { x: PAGE_W - MARGIN, y: MARGIN + 22 }, thickness: 0.5, color: LINE });
@@ -201,6 +203,35 @@ function drawFrame(w: Writer, input: PdfReportInput) {
     const num = `Page ${i + 1} of ${total}`;
     page.drawText(num, { x: PAGE_W - MARGIN - w.font.widthOfTextAtSize(num, 8), y: MARGIN, size: 8, font: w.font, color: MUTED });
   });
+}
+
+/** The overall score, its readiness word and the category grades in one box. */
+export function drawScoreBox(w: Writer, card: Scorecard) {
+  // Overall: score box (PdfReport.dc.html). The readiness word follows the D-34 letter tone.
+  w.ensure(90);
+  const boxTop = w.y;
+  w.y -= 12;
+  w.text("AGENT-READINESS SCORE", { size: 8.5, bold: true, color: MUTED, gap: 0, indent: 14 });
+  const tone = gradeTone(letterFor(card.overall));
+  w.text(outOf100(card.overall), { size: 30, bold: true, color: INK, gap: 2, indent: 14 });
+  w.text(READINESS[tone], { size: 11, bold: true, color: TONES[tone], gap: 10, indent: 14 });
+  // Category grades in a two-column grid inside the box, right of the score
+  const cats = Object.keys(CATEGORIES) as Category[];
+  const gx = MARGIN + 190;
+  const colW = (CONTENT_W - 190 - 10) / 2;
+  cats.forEach((k, i) => {
+    const score = card.categories[k];
+    const letter = letterFor(score);
+    const x = gx + (i % 2) * colW;
+    const y = boxTop - 26 - Math.floor(i / 2) * 20;
+    w.page.drawText(letter, { x, y, size: 11, font: w.bold, color: TONES[gradeTone(letter)] });
+    w.page.drawText(pdfSafe(CATEGORIES[k]), { x: x + 24, y, size: 9, font: w.font, color: INK });
+    const s = outOf100(score);
+    w.page.drawText(s, { x: x + 24, y: y - 9, size: 7.5, font: w.font, color: MUTED });
+  });
+  w.y = Math.min(w.y, boxTop - 26 - 2 * 20 - 16);
+  w.page.drawRectangle({ x: MARGIN, y: w.y, width: CONTENT_W, height: boxTop - w.y, borderColor: LINE, borderWidth: 0.8 });
+  w.y -= 12;
 }
 
 function scannedOn(iso: string): string {
@@ -232,31 +263,7 @@ export async function renderReportPdf(input: PdfReportInput): Promise<Uint8Array
   if (scope) w.text(REPORT_TEXT.pathScope(new URL(input.finalUrl).host, scope.rootStatus, scope.path), { size: 9, color: MUTED, gap: 10 });
   if (deepPath) w.text(REPORT_TEXT.deepLink(deepPath, input.finalUrl), { size: 9, color: MUTED, gap: 10 });
 
-  // Overall: score box (PdfReport.dc.html). The readiness word follows the D-34 letter tone.
-  w.ensure(90);
-  const boxTop = w.y;
-  w.y -= 12;
-  w.text("AGENT-READINESS SCORE", { size: 8.5, bold: true, color: MUTED, gap: 0, indent: 14 });
-  const tone = gradeTone(letterFor(card.overall));
-  w.text(outOf100(card.overall), { size: 30, bold: true, color: INK, gap: 2, indent: 14 });
-  w.text(READINESS[tone], { size: 11, bold: true, color: TONES[tone], gap: 10, indent: 14 });
-  // Category grades in a two-column grid inside the box, right of the score
-  const cats = Object.keys(CATEGORIES) as Category[];
-  const gx = MARGIN + 190;
-  const colW = (CONTENT_W - 190 - 10) / 2;
-  cats.forEach((k, i) => {
-    const score = card.categories[k];
-    const letter = letterFor(score);
-    const x = gx + (i % 2) * colW;
-    const y = boxTop - 26 - Math.floor(i / 2) * 20;
-    w.page.drawText(letter, { x, y, size: 11, font: w.bold, color: TONES[gradeTone(letter)] });
-    w.page.drawText(pdfSafe(CATEGORIES[k]), { x: x + 24, y, size: 9, font: w.font, color: INK });
-    const s = outOf100(score);
-    w.page.drawText(s, { x: x + 24, y: y - 9, size: 7.5, font: w.font, color: MUTED });
-  });
-  w.y = Math.min(w.y, boxTop - 26 - 2 * 20 - 16);
-  w.page.drawRectangle({ x: MARGIN, y: w.y, width: CONTENT_W, height: boxTop - w.y, borderColor: LINE, borderWidth: 0.8 });
-  w.y -= 12;
+  drawScoreBox(w, card);
 
   w.text("Grades: A 90+, B 80+, C 70+, D 60+, F below 60. Checks that do not apply to this site are left out of the score.", { size: 8, color: MUTED });
 

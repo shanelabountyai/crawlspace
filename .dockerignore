@@ -15,6 +15,7 @@ src/generated
 
 # Local data and secrets: never in an image
 data
+audits
 .env*
 *.db
 *.db-wal

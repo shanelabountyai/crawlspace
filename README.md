@@ -11,6 +11,7 @@ npm install                            # also runs `prisma generate`
 npm run dev                            # web UI on http://localhost:7900 (SQLite file in ./data)
 npm run scan yoursite.com              # same scan from the command line
 npm run scan yoursite.com -- --save examples/yoursite   # also keep the snapshot
+npm run audit:batch -- audits/sites.txt   # client audit PDF per site + summary.csv, in audits/ (gitignored)
 npm run scan:fixture good-shop         # table + JSON scorecard for a synthetic site
 npm run lint && npm run typecheck && npm test
 npm run build && npm run e2e           # Playwright: scans local fixture sites through the production build
@@ -42,6 +43,10 @@ Fixtures live in `fixtures/sites/<name>/` (raw + rendered HTML, robots.txt, site
 ## Report, PDF and leads (Phase 4)
 
 The report page shows the overall score over 100 and an A–F grade per category (A 90+, B 80+, C 70+, D 60+, F below; D-34), with Lab Intelligence branding (D-33). The report on screen is free. Downloading it as a PDF asks for an email address only (D-35): the email is stored with the scan in SQLite (`Lead` table), and, only if `CRAWLSPACE_HUBSPOT_ENABLED=1`, also sent to a HubSpot form; a HubSpot failure is recorded on the lead and never blocks the PDF (D-36). The PDF is drawn with pdf-lib from the stored report, no browser involved (D-37).
+
+## Client audits
+
+`npm run audit:batch -- <file>` scans a list of sites one at a time and writes, per site, a client audit PDF (summary, ranked findings with evidence, fix plan, every check, method and limits) and the saved scan, plus one `summary.csv`. `--previous <run folder>` adds a "What changed" section. `npm run audit:report -- <scan.json>` draws a PDF again from a saved scan. Command line only; it calls no AI; output stays in `audits/`, which git ignores (D-213 to D-218). How it is meant to be used: `docs/AUDIT-OFFER.md` (draft).
 
 ## Operator page
 

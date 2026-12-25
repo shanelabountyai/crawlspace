@@ -11,7 +11,7 @@ function files(dir: string): string[] {
   });
 }
 const root = process.cwd();
-const callers = [...files(join(root, "src/app")), ...files(join(root, "src/server")), join(root, "scripts/scan.ts")];
+const callers = [...files(join(root, "src/app")), ...files(join(root, "src/server")), join(root, "scripts/scan.ts"), join(root, "scripts/audit-batch.ts"), join(root, "scripts/audit-report.ts")];
 
 describe("single scan path", () => {
   it.each(callers)("%s does not bypass scanUrl", (file) => {
