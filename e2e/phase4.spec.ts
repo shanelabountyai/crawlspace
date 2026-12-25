@@ -39,7 +39,7 @@ test("report shows the overall score over 100, a letter per category and Lab Int
   await expect(page.getByTestId("brand-header")).toContainText("Crawlspace");
   await expect(page.getByTestId("brand-footer")).toContainText("9905 S Pennsylvania Ave, Oklahoma City, OK 73159");
   // free report: checks and fixes are on the page with no email asked
-  await expect(page.getByTestId("checks").locator("tbody tr")).toHaveCount(18);
+  await expect(page.getByTestId("checks").locator("tbody tr")).toHaveCount(22);
   await expect(page.getByTestId("fix-list")).toBeVisible();
   await expect(page.getByTestId("pdf-gate")).toContainText("free either way");
 });

@@ -1,7 +1,19 @@
-import { parse } from "../html";
+import { parse, type Doc } from "../html";
 import type { CheckDefinition, Evidence } from "./types";
 
-const FIELDS = 'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), select, textarea';
+export const FIELDS = 'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]), select, textarea';
+
+/** A field has a label if it has an aria label, a `<label for>` or a `<label>` around it. Shared with E6. */
+export function isLabelled($: Doc, el: Parameters<Doc>[0]): boolean {
+  const $el = $(el);
+  const id = $el.attr("id");
+  return (
+    ($el.attr("aria-label") ?? "").trim() !== "" ||
+    ($el.attr("aria-labelledby") ?? "").trim() !== "" ||
+    (id !== undefined && $(`label[for="${id}"]`).length > 0) ||
+    $el.closest("label").length > 0
+  );
+}
 
 export const e2FormLabels: CheckDefinition = {
   id: "E2",
@@ -19,12 +31,7 @@ export const e2FormLabels: CheckDefinition = {
         const $el = $(el);
         total++;
         const id = $el.attr("id");
-        const ok =
-          ($el.attr("aria-label") ?? "").trim() !== "" ||
-          ($el.attr("aria-labelledby") ?? "").trim() !== "" ||
-          (id !== undefined && $(`label[for="${id}"]`).length > 0) ||
-          $el.closest("label").length > 0;
-        if (ok) labelled++;
+        if (isLabelled($, el)) labelled++;
         else {
           const name = $el.attr("name");
           evidence.push({ url: p.url, selector: `${el.tagName}${id ? "#" + id : name ? `[name="${name}"]` : ""}`, detail: "field has no label" });

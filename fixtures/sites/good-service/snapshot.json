@@ -1,0 +1,37 @@
+{
+  "url": "https://good-service.example/",
+  "fetchedAt": "2026-11-01T12:00:00Z",
+  "siteTypeOverride": null,
+  "robots": {
+    "status": 200,
+    "file": "robots.txt"
+  },
+  "sitemap": {
+    "status": 200,
+    "file": "sitemap.xml"
+  },
+  "llms": {
+    "status": 200,
+    "file": "llms.txt"
+  },
+  "pages": [
+    {
+      "id": "home",
+      "url": "https://good-service.example/",
+      "kind": "home",
+      "status": 200,
+      "ttfbMs": 210,
+      "raw": "pages/home.raw.html",
+      "rendered": "pages/home.rendered.html"
+    },
+    {
+      "id": "request",
+      "url": "https://good-service.example/request-service",
+      "kind": "request",
+      "status": 200,
+      "ttfbMs": 220,
+      "raw": "pages/request.raw.html",
+      "rendered": "pages/request.rendered.html"
+    }
+  ]
+}
