@@ -8,7 +8,7 @@ import { emergencyClaim, hoursText, phoneInText, serviceAreaText, SERVICE_NA_DET
 import { detectSiteType } from "@/lib/sitetype";
 import { SnapshotSchema, type Snapshot } from "@/lib/snapshot";
 
-// Local service business checks (D-200 to D-205). Invented names, .example hosts and 555-01xx numbers only.
+// Local service business checks (D-220 to D-225). Invented names, .example hosts and 555-01xx numbers only.
 const HOME = "https://alder-falls-hvac.example/";
 const NEW = ["B3", "C5", "E5", "E6"];
 const doc = (body: string, head = "") => `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
@@ -26,7 +26,7 @@ function snap(home: P, request?: P, extra: Partial<Snapshot> = {}): Snapshot {
 }
 const check = (s: Snapshot, id: string) => scanSnapshot({ ...s, siteTypeOverride: s.siteTypeOverride ?? "service" }, { agents: fixtureAgents() }).checks.find((c) => c.id === id)!;
 
-describe("which sites count as a local service business (D-201)", () => {
+describe("which sites count as a local service business (D-221)", () => {
   const type = (raw: string, rendered = raw) => detectSiteType(snap({ raw, rendered }));
   it("a declared trade type is enough", () => {
     expect(type(doc("<h1>Welcome</h1>", ld(TRADE)))).toEqual({ siteType: "service", source: "jsonld-raw" });
@@ -95,7 +95,7 @@ describe("C5 local business data", () => {
     expect(c5(doc(""), doc(""), { raw: doc("", ld(TRADE)) }).status).toBe("pass");
     expect(c5(doc("", ld({ "@type": "Organization", name: "x" }))).status).toBe("fail");
   });
-  it("C4 accepts a trade type as Organization data on a service site only (D-203)", () => {
+  it("C4 accepts a trade type as Organization data on a service site only (D-223)", () => {
     const s = snap({ raw: doc("", ld(TRADE)) });
     expect(check(s, "C4").status).toBe("pass");
     expect(check({ ...s, siteTypeOverride: "other" }, "C4").status).toBe("fail");

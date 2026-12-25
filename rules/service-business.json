@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "How a site counts as a local service business (docs/DECISIONS.md D-201). Data, not code: edit here. tradeTypes are schema.org types that are enough on their own when the home page declares one. localBusinessTypes are the types check C5 reads. tradeWords are matched as whole words in the home page's title, main heading or business name; a notTradeWord in the same places means the site sells to or writes about the trade, so it does not count.",
+  "note": "How a site counts as a local service business (docs/DECISIONS.md D-221). Data, not code: edit here. tradeTypes are schema.org types that are enough on their own when the home page declares one. localBusinessTypes are the types check C5 reads. tradeWords are matched as whole words in the home page's title, main heading or business name; a notTradeWord in the same places means the site sells to or writes about the trade, so it does not count.",
   "tradeTypes": [
     "HomeAndConstructionBusiness", "Electrician", "GeneralContractor", "HVACBusiness", "HousePainter",
     "Locksmith", "MovingCompany", "Plumber", "RoofingContractor"

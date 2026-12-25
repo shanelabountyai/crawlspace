@@ -32,7 +32,7 @@ Each check is a pure function over a **site snapshot** (fetched files + rendered
 | E | Actionability | primary CTA (add to cart / register) is a real `button`/`a` with an accessible name; forms have labels; guest path exists without forced account (heuristic, labelled as such); CAPTCHA on first step flagged |
 | F | Speed | TTFB and HTML size of the key pages (agents time out too) |
 
-**Rubric v2 (2026-12-24, D-200 to D-205)** adds four checks, scored only for local service businesses such as HVAC,
+**Rubric v2 (2026-12-24, D-220 to D-225)** adds four checks, scored only for local service businesses such as HVAC,
 plumbing or electrical, and N/A on every other site:
 
 | Check | Weight | Pass | Partial | Fail |

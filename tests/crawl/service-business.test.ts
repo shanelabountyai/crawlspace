@@ -4,7 +4,7 @@ import { fixtureAgents } from "@/lib/fixtures";
 import { scanSnapshot } from "@/lib/scan";
 import { fixtureRoutes, SiteServer, testGuard } from "../helpers/site-server";
 
-// D-204: for a local service business the crawler also reads the one page the home page links for requests.
+// D-224: for a local service business the crawler also reads the one page the home page links for requests.
 describe("crawling a local service business", () => {
   let srv: SiteServer;
   let good: CrawlResult;

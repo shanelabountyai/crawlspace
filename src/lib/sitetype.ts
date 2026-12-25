@@ -25,7 +25,7 @@ export function detectSiteType(s: Snapshot): SiteTypeResult {
       return { siteType: "event", source };
     }
   }
-  // Local service business (D-201). A declared trade comes before the guess from URLs, wording after it, and Product or
+  // Local service business (D-221). A declared trade comes before the guess from URLs, wording after it, and Product or
   // Event data above always wins, so every site those rules already placed stays where it was.
   const home = s.pages.find((p) => p.kind === "home")!;
   if (declaresTrade(home.rawHtml)) return { siteType: "service", source: "jsonld-raw" };

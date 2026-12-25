@@ -38,7 +38,7 @@ const SERVICE_ONLY = CHECKS.filter((c) => c.appliesTo !== "all" && c.appliesTo.e
 /**
  * The expected scorecard. The service-only checks came after most fixtures were written, so an expected.json that does
  * not name one expects "not-applicable" for it: the older files stay as they were, and each still proves that the new
- * checks are N/A there (D-202).
+ * checks are N/A there (D-222).
  */
 export function fixtureExpected(name: string): Expected {
   const e = ExpectedSchema.parse(JSON.parse(readFileSync(join(SITES_DIR, name, "expected.json"), "utf8")));

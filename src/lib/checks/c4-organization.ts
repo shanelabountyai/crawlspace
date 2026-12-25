@@ -11,7 +11,7 @@ export const c4Organization: CheckDefinition = {
   appliesTo: "all",
   run({ snapshot, siteType }) {
     // schema.org: every LocalBusiness type is an Organization, so a service site that says "Plumber" has said who it is.
-    // Only for service sites: the list every other site is scored with does not change (D-203).
+    // Only for service sites: the list every other site is scored with does not change (D-223).
     const types = siteType === "service" ? [...ORG_TYPES, ...LOCAL_BUSINESS_TYPES] : ORG_TYPES;
     const raw = snapshot.pages.find((p) => nodesOfType(p.rawHtml, types).length > 0);
     if (raw) return { status: "pass", evidence: [{ url: raw.url, detail: "Organization data is in the page as the server sends it", technical: "Organization JSON-LD in the raw HTML" }] };

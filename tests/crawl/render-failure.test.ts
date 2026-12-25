@@ -25,7 +25,7 @@ import { SiteServer, testGuard } from "../helpers/site-server";
 const NOT_RENDERED = "page could not be rendered";
 /** The checks that read the rendered view (D-14): all of B (raw-vs-rendered comparison) and all of E. */
 const RENDERED_VIEW = ["B1", "B2", "E1", "E2", "E3", "E4"];
-/** The same for the checks of local service businesses only (D-200); on the shops and events here they are N/A anyway. */
+/** The same for the checks of local service businesses only (D-220); on the shops and events here they are N/A anyway. */
 const SERVICE_RENDERED_VIEW = ["B3", "E5", "E6"];
 
 class ThrowingRenderer implements Renderer {

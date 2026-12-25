@@ -4,7 +4,7 @@ import { collapse, nodesOfType, parse, type JsonLdNode } from "./html";
 
 /**
  * What tells a local service business (HVAC, plumbing, electrical and similar) from any other site, and the small text
- * readers its checks share (D-200, D-201). Pure functions over HTML; the word and type lists are data in
+ * readers its checks share (D-220, D-221). Pure functions over HTML; the word and type lists are data in
  * rules/service-business.json.
  */
 const RulesSchema = z
@@ -115,7 +115,7 @@ export function declaresTrade(homeHtml: string): boolean {
  * No structured data to go by: the title, main heading or site name must name a trade AND at least two of three signs
  * must be on the page (a phone number, a stated service area, wording that starts a service request). One sign alone is
  * not enough: a blog, a supplier or a trade body can name a trade too, and a wrong "yes" would fail checks that do
- * not apply. When unsure the answer is no, and the service checks are N/A (D-201).
+ * not apply. When unsure the answer is no, and the service checks are N/A (D-221).
  */
 export function readsAsTrade(homeHtml: string): boolean {
   if (!tradeIn(homeHtml, [])) return false;

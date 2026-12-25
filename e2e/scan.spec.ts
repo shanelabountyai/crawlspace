@@ -49,7 +49,7 @@ test("scans a walled fixture shop: failing checks get a validated fix list, inve
   await expect(page.getByTestId("fix-list")).not.toContainText("secret-sale");
 });
 
-test("scans local service businesses: the site type is named and the service checks are scored (D-200)", async ({ page }) => {
+test("scans local service businesses: the site type is named and the service checks are scored (D-220)", async ({ page }) => {
   for (const [host, status] of [["goodservice.test", ["pass", "pass", "pass", "pass"]], ["poorservice.test", ["fail", "fail", "partial", "fail"]]] as const) {
     await startScan(page, site(host));
     await expect(page.getByTestId("scan-status")).toHaveAttribute("data-status", "done");

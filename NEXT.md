@@ -2,19 +2,19 @@
 
 ## Service-business checks (chat-started run, 2026-12-24, branch `feat/service-business-checks-2026-12-24`)
 
-- **Why:** Shane, in chat on 2026-12-24: add service checks before the first scans of local service sites (D-200).
+- **Why:** Shane, in chat on 2026-12-24: add service checks before the first scans of local service sites (D-220).
 - **Built:** a new detected site type, `service` (HVAC, plumbing, electrical, garage door and similar), and four checks
   scored only there: **B3** service area and hours in text (weight 2), **C5** local business data (4), **E5** phone link
   (3), **E6** service request form (3). Rules table in `docs/PRD.md` section 3. Each has a standard fix, so no model is
-  needed. For a service site the crawler also reads the one page the home page links for requests (D-204). Two invented
+  needed. For a service site the crawler also reads the one page the home page links for requests (D-224). Two invented
   fixture sites: `good-service` (100) and `poor-service` (52.1).
 - **Other sites:** scores do not change. The 10 older `expected.json` files are untouched and pass. Scored with the old
   and the new code, those 10 fixtures and the saved eventoolkit example gave the same score, categories, site type and
   evidence. Their reports do get four more N/A rows in "Every check" (22 rows, was 18).
-- **Decided:** D-200 (Shane: do it), D-201 (what counts as a service business), D-202 (weights, rubric version 2),
-  D-203 (C4 accepts trade types on service sites), D-204 (reading the request page), D-205 (sources). D-201 to D-205 are
-  Claude's calls. **The rows may need renumbering at merge:** the audit-report and batch-scan branch adds rows from the
-  same starting number.
+- **Decided:** D-220 (Shane: do it), D-221 (what counts as a service business), D-222 (weights, rubric version 2),
+  D-223 (C4 accepts trade types on service sites), D-224 (reading the request page), D-225 (sources). D-221 to D-225 are
+  Claude's calls. **Renumbered 2026-12-24 before merge (were D-200 to D-205):** open PR #37 holds D-200 to D-211 and
+  the audit-report PR #39 holds D-212 to D-219, so these rows took D-220 to D-225. Content unchanged.
 - **Gate (cloud sandbox):** `npm ci` exit 0 (with the D-99 Prisma stub; without it, exit 1, binaries.prisma.sh is
   refused); lint 0 errors; typecheck 0 errors; `npm test` 976/976 in 52 files (915 in 50 before); `npm run build` exit 0;
   `npm run e2e` 51/51; base-path build exit 0 and `npm run e2e:base-path` 7/7. Not run here: `scripts/check-migrations.sh`
@@ -22,8 +22,8 @@
 - **Existing tests edited:** the list of site types (`tests/fixtures.test.ts`), the list of rendered-view checks
   (`tests/crawl/render-failure.test.ts`), and the row count 18 to 22 (`e2e/scan.spec.ts`, `e2e/phase4.spec.ts`). None
   pins a score. No test was removed or skipped.
-- **Left open:** the detection rule has not been tried on any real site; expect some misses in the first scans (D-201
-  lists them). The schema.org pages for LocalBusiness and HomeAndConstructionBusiness could not be opened (D-205).
+- **Left open:** the detection rule has not been tried on any real site; expect some misses in the first scans (D-221
+  lists them). The schema.org pages for LocalBusiness and HomeAndConstructionBusiness could not be opened (D-225).
 
 **Your hand steps:** (1) read and edit the **proposed wording**: the B3, C5, E5 and E6 entries in
 `src/lib/fixlist/templates.ts`, the titles and evidence sentences in `src/lib/checks/{b3,c5,e5,e6}-*.ts`,

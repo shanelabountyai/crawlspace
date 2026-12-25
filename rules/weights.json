@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "note": "Rubric v2 weights (PRD §3; v2 adds B3, C5, E5 and E6, scored only for local service businesses, D-202). Data, not code: edit here. D1 (llms.txt) is deliberately low: proposed convention (D-04). N/A checks are dropped from the score, never counted as passes.",
+  "note": "Rubric v2 weights (PRD §3; v2 adds B3, C5, E5 and E6, scored only for local service businesses, D-222). Data, not code: edit here. D1 (llms.txt) is deliberately low: proposed convention (D-04). N/A checks are dropped from the score, never counted as passes.",
   "statusValues": { "pass": 1, "partial": 0.5, "fail": 0 },
   "checks": {
     "A1": 2,
