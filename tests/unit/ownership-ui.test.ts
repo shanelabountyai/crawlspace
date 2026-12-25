@@ -131,3 +131,17 @@ describe("independent review 2026-12-24 (D-227)", () => {
     expect(html).toMatch(/<form[^>]*novalidate=""/i);
   });
 });
+
+describe("Shane's decisions after the review (2026-12-24, D-229)", () => {
+  it("a second submit button follows question 10, inside the block that shows only when the box is ticked; flag off there is one button", () => {
+    const on = renderToStaticMarkup(createElement(ScanForm, { ownership: true }));
+    expect(on.match(/<button[^>]*type="submit"/g)).toHaveLength(2);
+    const last = OWNERSHIP_QUESTIONS[OWNERSHIP_QUESTIONS.length - 1]!;
+    expect(on.indexOf('data-testid="ownership-submit"')).toBeGreaterThan(on.indexOf(last.prompt));
+    expect(on.slice(on.indexOf('class="own-fields"'))).toContain('data-testid="ownership-submit"');
+    expect(on).toContain(OWNERSHIP_FORM_TEXT.submit);
+    const off = renderToStaticMarkup(createElement(ScanForm, {}));
+    expect(off.match(/<button[^>]*type="submit"/g)).toHaveLength(1);
+    expect(off).not.toContain("ownership-submit");
+  });
+});
