@@ -18,11 +18,9 @@ test("scans a good fixture shop end to end: crawl → score → report, nothing 
   await expect(page.getByTestId("final-url")).toHaveText(site("goodshop.test"));
   const rows = page.getByTestId("checks").locator("tbody tr");
   await expect(rows).toHaveCount(22);
-  for (const id of ["A1", "A4", "B1", "B2", "C1", "C2", "C4", "D1", "D2", "E1", "E2", "E3", "E4", "F2"]) {
+  for (const id of ["A1", "A2", "A4", "B1", "B2", "C1", "C2", "C4", "D1", "D2", "E1", "E2", "E3", "E4", "F2"]) {
     await expect(rows.and(page.locator(`[data-check="${id}"]`)), id).toHaveAttribute("data-status", "pass");
   }
-  // real agent list is empty until verified (D-10), so A2 is N/A and does not count (CS-05)
-  await expect(rows.and(page.locator('[data-check="A2"]'))).toHaveAttribute("data-status", "not-applicable");
   await expect(page.getByTestId("crawl-summary")).toContainText("all GET");
 });
 

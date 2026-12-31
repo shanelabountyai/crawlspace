@@ -51,8 +51,8 @@ Which commit Render serves is not recorded in the repo; Shane deploys by hand (a
 ## What to leave out
 
 - The operator page and the health route: they are for running the service, not for the story.
-- A2 ("AI user agents are allowed by robots.txt"): it is "Not applicable" on every real scan until each agent name
-  is verified against official documentation (D-10). True, but a detour.
+- A2 ("AI user agents are allowed by robots.txt"): since 2026-12-30 the repo checks 17 agent names, each read on its
+  operator's own documentation (D-230). The live site shows "Not applicable" until that is deployed. A detour either way.
 - The "suggestions dropped" count: on the local demo it comes from a recorded model reply written to contain
   invented items (D-86). If you mention it, say "in my own demo, from a recorded reply". A live scan shows a count only
   when a real model reply had suggestions that failed validation.

@@ -39,7 +39,7 @@ No variable can relax the SSRF guard (D-23, D-27).
 
 Limits (PRD-03; numbers in `src/server/limits.ts`, in memory on the one instance): 5 new scans per client address per hour and 60 in total; the same address submitted again within 10 minutes gets the existing scan; a scan is stopped after 10 minutes; PDF downloads 10 per scan, 5 per client and 50 in total per hour; stored evidence is clipped at 2,000 characters; after 90 days a report's contents are emptied (the scan row, score and leads stay). Details and what is not verified: `docs/DEPLOY.md` "Abuse limits, capacity and retention".
 
-Fixtures live in `fixtures/sites/<name>/` (raw + rendered HTML, robots.txt, sitemap, llms.txt, `expected.json`); recorded model replies for tests in `fixtures/llm/`. Weights are data: `rules/weights.json`. The AI user-agent list (`rules/agents.json`) only holds entries verified against official docs; it is empty until verified (D-10), so A2 shows N/A on real scans.
+Fixtures live in `fixtures/sites/<name>/` (raw + rendered HTML, robots.txt, sitemap, llms.txt, `expected.json`); recorded model replies for tests in `fixtures/llm/`. Weights are data: `rules/weights.json`. The AI user-agent list (`rules/agents.json`) only holds entries verified against official docs (D-10): 17 agents, last reviewed 2026-12-30 (D-230). It needs re-checking over time: `docs/DEPLOY.md` "How to re-verify the agent list".
 
 ## Report, PDF and leads (Phase 4)
 

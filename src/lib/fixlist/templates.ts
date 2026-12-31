@@ -18,7 +18,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   A2: {
     title: "Let the AI agents you want in through robots.txt",
-    why: "robots.txt currently blocks some or all of the AI user agents Crawlspace checks for, so those assistants cannot read your key pages.",
+    why: "robots.txt tells some or all of the AI agents Crawlspace checks for not to read your key pages. Agents that follow it will stay out.",
     how: "Decide which AI agents you want to serve, then remove the Disallow rules that block them from the home, product/event and cart/registration pages. Keep blocking only the agents you deliberately exclude.",
   },
   A3: {

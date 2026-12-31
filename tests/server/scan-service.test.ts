@@ -50,8 +50,8 @@ describe("web scan service (same scanner, guard and scoring as the CLI)", () => 
     expect(rep.siteType).toBe("ecommerce");
     const expected = fixtureExpected("walled-shop").checks;
     for (const c of rep.scorecard.checks) {
-      if (c.id === "A2") expect(c.status).toBe("not-applicable"); // real agent list is empty until verified (D-10)
-      else if (c.id !== "F1") expect(c.status, c.id).toBe(expected[c.id]); // F1 measures the live local server
+      // A2 uses the shipped agent list here (D-230); this robots.txt names none of its agents, so it matches too
+      if (c.id !== "F1") expect(c.status, c.id).toBe(expected[c.id]); // F1 measures the live local server
     }
     // CS-04 through the web path: invented check G1, invented URL, and a passing check (B2) named in prose are dropped
     expect(rep.fixList.dropped.byReason).toMatchObject({ "unknown-check": 1, "unknown-url": 1, "unknown-check-in-text": 1 });
