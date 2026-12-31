@@ -6,16 +6,15 @@
   their operator's own page, plus 4 siblings from the Amazon and Meta pages that those pages tie to AI (D-230, D-231).
   Tests of the shipped list. Docs that said "Not applicable on every real site" updated. A "How to re-verify the agent
   list" section in `docs/DEPLOY.md`.
-- **Not changed:** scoring code, weights, rubric version, report wording, any `expected.json`, the synthetic agent list.
+- **Not changed:** scoring code, weights, rubric version, any `expected.json`, the synthetic agent list.
 - **Decided:** D-230 to D-233. Three tests that asserted the old empty-list result were updated (D-232).
 - **What it does to scores:** a site that blocks none of the 17 now gets A2's 3 points, so its score goes up unless it was
   already 100. Same snapshots, empty list and then shipped list: the saved example 34.1 to 42.6; the walled demo shop,
   crawled locally, 65.1 to 68.1. A site that blocks some gets half, and one that blocks all gets none.
-- **Left open (Shane):**
-  1. Should blocking training-only agents cost points? Today it counts the same as blocking search or assistant agents.
-  2. The standard A2 fix says blocked assistants "cannot read your key pages". Some operators say user-triggered fetches
-     may ignore robots.txt, and `Google-Extended` and `Applebot-Extended` never fetch.
-  3. Quoted numbers from when A2 was N/A, not edited: `docs/DEMO.md` stop 4 (100, "Six do not" apply, now five) and stop
+- **Answered by Shane in chat (D-234):** the A2 fix text is reworded in this PR; training-only agents stop counting in a
+  separate PR with a new rubric version; the quoted numbers wait for the deploy.
+- **Left open:**
+  1. Quoted numbers from when A2 was N/A, not edited: `docs/DEMO.md` stop 4 (100, "Six do not" apply, now five) and stop
      3 (65.1), `docs/BRIEF.md` (six checks; 34.1, 70.7, 64.9), `examples/README.md` (34.1, A 83.3), and the
      `docs/LINKEDIN_DRAFTS.md` paragraph that says the check is switched off.
 - **Not verified:** the pages were read through a tool that may serve stored copies (dates in D-230). No real site was
@@ -24,8 +23,8 @@
   (1118 on main); build exit 0; `npm run e2e` 53/53; `npm run e2e:ownership` 7/7; base-path build exit 0;
   `npm run e2e:base-path` 7/7. `scripts/check-migrations.sh` and the Docker job were not run here; CI runs both.
 
-**Your hand steps:** You: answer items 1 and 2, then merge the PR (this run left it open, D-233). You: deploy on Render when
-ready; `/example` then shows 42.6 instead of 34.1. You: re-run the two DEMO scans after the deploy and update the numbers.
+**Your hand steps:** You: review the scoring PR. You: deploy on Render once, after it is merged. You: then re-scan and update
+the quoted numbers, and edit the LinkedIn draft before posting it.
 
 ## PRD-09 review follow-ups: second submit button and HubSpot email-only retry (chat, 2026-12-24, branch `prd-09/review-followups-2026-12-24`, cut from the merged PR #37 head eefbeaf)
 
