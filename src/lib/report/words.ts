@@ -467,6 +467,8 @@ export const OWNERSHIP_FORM_TEXT = {
   optInHint:
     "Optional. If you tick it, the questions appear below; answer all ten. Your report then adds an ownership score and, when the scan has a score, a combined band. Your answers are kept with this report, and anyone with the report's link can download them in the PDF. They go to Lab Intelligence's HubSpot only if you also tick that box when you download the PDF.",
   legend: "Who owns agent readiness",
+  /** The second submit button, after question 10 (D-229). Not "Scan my site": two buttons with one name confuse a screen reader's list. DRAFT. */
+  submit: "Scan with my answers",
   incomplete: "answer every ownership question, or untick the box to scan without them",
   /** Shown before anything is sent when the browser runs JavaScript: which questions have no answer (review MF-4). */
   missing: (nums: number[]) => `answer ownership question${nums.length === 1 ? "" : "s"} ${nums.length === 1 ? nums[0] : `${nums.slice(0, -1).join(", ")} and ${nums[nums.length - 1]}`}, or untick the box to scan without them`,
