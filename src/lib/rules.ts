@@ -19,6 +19,8 @@ export const AgentSchema = z
     token: z.string().min(1),
     operator: z.string().min(1),
     purpose: z.string().optional(),
+    /** Reported when robots.txt blocks it, never scored (D-235): blocking a training agent is a choice, not a fault. */
+    informational: z.literal(true).optional(),
     verifiedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     source: z.string().url(),
   })

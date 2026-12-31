@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CHECKS } from "@/lib/checks/registry";
 import { fixtureAgents, fixtureExpected, fixtureSnapshot, listFixtures } from "@/lib/fixtures";
 import { loadAgents } from "@/lib/rules";
+import { fixInputs, templateFix } from "@/lib/fixlist";
 import { scanSnapshot } from "@/lib/scan";
 import agentsJson from "../rules/agents.json";
 
@@ -68,7 +69,38 @@ describe("real agent list (rules/agents.json)", () => {
     expect(new Set(agents.map((a) => a.token.toLowerCase())).size).toBe(agents.length);
   });
 
-  it.each(loadAgents().map((a) => a.token))("a robots.txt that blocks only %s is reported by A2 with the shipped list", (token) => {
+  const scored = loadAgents().filter((a) => !a.informational).map((a) => a.token);
+  const informational = loadAgents().filter((a) => a.informational).map((a) => a.token);
+  const block = (tokens: string[]) => `${tokens.map((t) => `User-agent: ${t}`).join("\n")}\nDisallow: /\n\nUser-agent: *\nAllow: /\n`;
+
+  it("the agents that are listed for information and not scored are the seven Shane chose (D-234)", () => {
+    expect([...informational].sort()).toEqual(["Amazonbot", "Applebot-Extended", "CCBot", "ClaudeBot", "GPTBot", "Google-Extended", "meta-externalagent"]);
+    expect(scored.length).toBeGreaterThan(0);
+  });
+
+  it.each(informational)("blocking only %s passes A2 and is named for information (D-235)", (token) => {
+    const a2 = a2With(block([token]));
+    expect(a2.status).toBe("pass");
+    expect(a2.evidence).toHaveLength(2);
+    expect(a2.evidence[1]).toMatchObject({ summary: true, passed: true });
+    expect(a2.evidence[1]!.detail).toContain(`not scored: robots.txt also blocks ${token},`);
+  });
+
+  it("informational agents never change the status: every scored agent blocked is a fail, one is partial (D-235)", () => {
+    expect(a2With(block(scored)).status).toBe("fail");
+    expect(a2With(block([scored[0]!, ...informational])).status).toBe("partial");
+    expect(a2With(block(informational)).status).toBe("pass");
+  });
+
+  it("the fix for A2 quotes scored agents only, not the information line (D-235)", () => {
+    const snap = structuredClone(fixtureSnapshot("good-shop"));
+    snap.robots = { ...snap.robots!, status: 200, body: block(["OAI-SearchBot", "GPTBot"]) };
+    const fix = fixInputs(scanSnapshot(snap)).filter((i) => i.checkId === "A2").map((i) => templateFix(i))[0]!;
+    expect(fix.why).toContain("OAI-SearchBot");
+    expect(fix.why).not.toContain("GPTBot");
+  });
+
+  it.each(scored)("a robots.txt that blocks only %s is reported by A2 with the shipped list", (token) => {
     const a2 = a2With(`User-agent: ${token}\nDisallow: /\n\nUser-agent: *\nAllow: /\n`);
     expect(a2.status).toBe("partial");
     expect(a2.evidence).toHaveLength(1);

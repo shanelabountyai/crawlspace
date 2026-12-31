@@ -14,8 +14,8 @@ because the repo has none.
      a measured interval): `docs/DEPLOY.md`, "How to re-verify the agent list".
    - A2 reads what robots.txt says, not what an agent does. The operators of `ChatGPT-User`, `Perplexity-User`,
      `Amzn-User` and `meta-externalfetcher` say those fetches may not follow it.
-   - A2 counts a blocked training agent the same as a blocked search or assistant agent. A client may block training on
-     purpose; ask before calling it a fault.
+   - A2 scores the 10 search and user-triggered agents. The other 7 (AI training, or an operator's wider use of content)
+     are named when blocked but cost no points, because blocking them is often a choice (D-235).
 2. **Every sentence in the PDF is proposed wording.** Read one sample report from start to end first. The new wording is in
    `src/lib/audit/words.ts`; the fix wording is in `src/lib/fixlist/templates.ts`.
 3. **The quick-win and larger-work groups are a judgement** (`src/lib/audit/effort.ts`, D-214). Check that you agree with
