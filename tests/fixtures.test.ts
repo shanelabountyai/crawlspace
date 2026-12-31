@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CHECKS } from "@/lib/checks/registry";
 import { fixtureAgents, fixtureExpected, fixtureSnapshot, listFixtures } from "@/lib/fixtures";
+import { loadAgents } from "@/lib/rules";
 import { scanSnapshot } from "@/lib/scan";
+import agentsJson from "../rules/agents.json";
 
 const fixtures = listFixtures();
 
@@ -41,9 +43,40 @@ describe("fixture sites", () => {
 });
 
 describe("real agent list (rules/agents.json)", () => {
-  it("A2 is not-applicable while no agent has been verified (D-10)", () => {
-    const card = scanSnapshot(fixtureSnapshot("ai-blocking-shop"));
+  const a2With = (body: string) => {
+    const snap = structuredClone(fixtureSnapshot("good-shop"));
+    snap.robots = { ...snap.robots!, status: 200, body };
+    return scanSnapshot(snap).checks.find((c) => c.id === "A2")!;
+  };
+
+  it("A2 is not-applicable with an empty agent list (D-10)", () => {
+    const card = scanSnapshot(fixtureSnapshot("ai-blocking-shop"), { agents: [] });
     const a2 = card.checks.find((c) => c.id === "A2")!;
     expect(a2.status).toBe("not-applicable");
+  });
+
+  it("the shipped list loads, is not empty, and every entry has token, operator, source and verifiedOn (D-230)", () => {
+    const agents = loadAgents();
+    expect(agents.length).toBeGreaterThan(0);
+    for (const a of agents) {
+      expect(a.token, a.token).toMatch(/^[A-Za-z][A-Za-z-]*$/); // plain ASCII, as robots.txt needs it
+      expect(a.operator.trim(), a.token).not.toBe("");
+      expect(a.source, a.token).toMatch(/^https:\/\//);
+      expect(a.verifiedOn, a.token).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(a.verifiedOn <= agentsJson.lastReviewed, a.token).toBe(true);
+    }
+    expect(new Set(agents.map((a) => a.token.toLowerCase())).size).toBe(agents.length);
+  });
+
+  it.each(loadAgents().map((a) => a.token))("a robots.txt that blocks only %s is reported by A2 with the shipped list", (token) => {
+    const a2 = a2With(`User-agent: ${token}\nDisallow: /\n\nUser-agent: *\nAllow: /\n`);
+    expect(a2.status).toBe("partial");
+    expect(a2.evidence).toHaveLength(1);
+    expect(a2.evidence[0]).toMatchObject({ line: 2, detail: `${token} is blocked from / (rule "Disallow: /")` });
+  });
+
+  it("A2 passes when no listed agent is blocked and fails when every one is, with the shipped list", () => {
+    expect(a2With("User-agent: *\nAllow: /\n").status).toBe("pass");
+    expect(a2With("User-agent: *\nDisallow: /\n").status).toBe("fail");
   });
 });
