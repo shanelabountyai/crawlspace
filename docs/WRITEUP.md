@@ -114,7 +114,8 @@ PR #10). The live operator page is off (`CRAWLSPACE_OPERATOR_PASSWORD` unset).
 - The Perplexity adapter against a live call; OpenAI and Gemini adapters left out (D-179).
 - A real screen reader, a real phone, Safari and Firefox (`NEXT.md`, PRD-04 and PRD-05 sections).
 - Which commit Render serves now; the last recorded deploy is 046ff9c (`NEXT.md`, 2026-12-07). PRD-08 is not deployed.
-- The AI crawler list is empty, so A2 is N/A on real scans (D-10).
+- The AI crawler list (17 agents, read on the operators' own pages on 2026-12-30, D-230) ages and must be re-checked by
+  hand. A2 reads robots.txt only; some operators say user-triggered fetches may not follow it.
 
 ## Sources
 

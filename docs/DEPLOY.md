@@ -462,6 +462,20 @@ Crawlspace. Set `CRAWLSPACE_PUBLIC_ORIGIN` so these files can carry absolute URL
 malformed `examples/eventoolkit-labintelligence-co` folder makes `/example` fail but is logged and ignored by the home page,
 sitemap and llms.txt. Not verified on the live site.
 
+## How to re-verify the agent list (D-10, D-230)
+
+Check A2 reads `rules/agents.json`. Operators rename, add and retire agents, so the list needs a person to re-check it.
+
+1. Open each distinct `source` page in the file (8 pages for 17 agents). Use the operator's own site only.
+2. For each entry, find the exact token on the page and what it is for. Still there: set `verifiedOn` to today. The page
+   moved: use the operator's new page as `source`. The page is gone or no longer names the token: move the entry to
+   `pendingVerification` with a `note` saying what you tried.
+3. New token on one of those pages: add it only if the page ties it to AI (training, AI search, an assistant), as in D-231.
+4. Set `lastReviewed` to today, run `npm test`, and record what changed in `docs/DECISIONS.md`.
+
+Adding or removing an agent can change A2 on sites already scanned, and so their score, without a new rubric version. The
+re-scan report does not warn about that.
+
 ## Before going public (any option)
 
 - [x] Decide on D-08: Render (owner, 2026-11-18; D-65). The domain is still open.
@@ -480,6 +494,7 @@ sitemap and llms.txt. Not verified on the live site.
       exists (the current line is in `src/app/components/PdfGate.tsx`).
 - [ ] Back up the SQLite file on a schedule; it holds lead emails.
 - [ ] Optional: set `ANTHROPIC_API_KEY` and run one scan to see the AI-written fix list (D-25).
-- [ ] Optional: verify AI user agents into `rules/agents.json` (D-10); until then check A2 is N/A on real scans.
+- [x] Verify AI user agents into `rules/agents.json` (D-10): 17 agents, 2026-12-30 (D-230). In use from the next deploy;
+      re-check over time, see "How to re-verify the agent list".
 - [ ] Load test lightly: the queue takes one scan at a time and refuses beyond 5 waiting (HTTP 429); since PRD-03 a
       client address also gets at most 5 new scans an hour, so a load test from one machine stops there.

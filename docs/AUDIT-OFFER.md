@@ -8,10 +8,14 @@ because the repo has none.
 
 ## 1. Settle before selling the first audit
 
-1. **The audit does not yet test whether robots.txt blocks AI agents by name.** Check A2 reads "Not applicable" on every
-   real site, because `rules/agents.json` has no verified agent in it (D-10). The client's PDF says so under "Every
-   check". A buyer is likely to ask about exactly this. Either verify the agent names against each vendor's
-   documentation and fill the file, or tell the client before they buy.
+1. **The audit tests whether robots.txt blocks AI agents by name, against a dated list.** Check A2 uses the 17 agents in
+   `rules/agents.json`, each read on its operator's own documentation on 2026-12-30 (D-230). Three things to know:
+   - The list ages. Re-check it before a batch if the last review is more than about three months old (a suggestion, not
+     a measured interval): `docs/DEPLOY.md`, "How to re-verify the agent list".
+   - A2 reads what robots.txt says, not what an agent does. The operators of `ChatGPT-User`, `Perplexity-User`,
+     `Amzn-User` and `meta-externalfetcher` say those fetches may not follow it.
+   - A2 counts a blocked training agent the same as a blocked search or assistant agent. A client may block training on
+     purpose; ask before calling it a fault.
 2. **Every sentence in the PDF is proposed wording.** Read one sample report from start to end first. The new wording is in
    `src/lib/audit/words.ts`; the fix wording is in `src/lib/fixlist/templates.ts`.
 3. **The quick-win and larger-work groups are a judgement** (`src/lib/audit/effort.ts`, D-214). Check that you agree with
@@ -111,7 +115,7 @@ npm run audit:report -- <new scan.json> --previous <old scan.json> --out audits/
 | 6 | Target list | who is on it, where it comes from, how many | Open. Start with a few sites and read every report by hand before a larger batch |
 | 7 | Does outreach use a scan of the prospect's own site? | (a) attach the full audit; (b) mention one finding and link to the free scan; (c) no scan until they reply | (b). It shows something real, keeps the paid report paid, and lets them check it themselves |
 | 8 | Tell a site before scanning it for outreach? | no, it is a public read that obeys robots.txt; yes, ask first | Open. Decide before the first batch, because the scan is visible in their logs |
-| 9 | Check AI agent names (section 1, item 1) before selling? | yes; sell now and say it is not covered | Yes |
+| 9 | Check AI agent names (section 1, item 1) before selling? | yes; sell now and say it is not covered | **Done 2026-12-30** (D-230). Run audits from a copy of the repo that has the list |
 | 10 | AI-written fixes in client reports? | standard fixes only; AI-written and validated | Standard only for now (D-217). They read the same in every report and cost nothing |
 | 11 | Terms | who writes the agreement, what it says about liability and about changes to a client's site | Have it reviewed before the first sprint |
 
