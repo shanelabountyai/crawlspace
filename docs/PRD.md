@@ -32,6 +32,10 @@ Each check is a pure function over a **site snapshot** (fetched files + rendered
 | E | Actionability | primary CTA (add to cart / register) is a real `button`/`a` with an accessible name; forms have labels; guest path exists without forced account (heuristic, labelled as such); CAPTCHA on first step flagged |
 | F | Speed | TTFB and HTML size of the key pages (agents time out too) |
 
+**Rubric v3 (2026-12-30, D-235)** changes no weight. A2 scores only the agents that search for or fetch pages for a user.
+Agents marked `informational` in `rules/agents.json` (training, or an operator's wider use of content) are named when
+robots.txt blocks them and never change the score.
+
 **Rubric v2 (2026-12-24, D-220 to D-225)** adds four checks, scored only for local service businesses such as HVAC,
 plumbing or electrical, and N/A on every other site:
 

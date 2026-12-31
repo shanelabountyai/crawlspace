@@ -1,5 +1,24 @@
 # Crawlspace — next
 
+## A2 scores search and user-triggered agents only: rubric v3 (chat, 2026-12-30, branch `rules/a2-score-search-and-user-agents`)
+
+- **Why:** Shane's answer in chat (D-234): blocking a training-only agent is a choice, not a fault. PR #42 (the agent list) is
+  merged.
+- **Built (D-235):** 7 of the 17 agents carry `informational: true` in `rules/agents.json`: `GPTBot`, `ClaudeBot`,
+  `Google-Extended`, `Applebot-Extended`, `CCBot`, `Amazonbot`, `meta-externalagent`. A2 takes its status from the other 10
+  and adds one unscored line when any of the 7 is blocked. `rules/weights.json` is version 3; no weight changed.
+- **What it does to scores:** on the good shop fixture, blocking only `GPTBot` was 95.7 and is now 100; blocking all 10 scored
+  agents was 95.7 (partial) and is now 91.3 (fail). All 12 fixtures as saved, and the saved example (42.6), score the same as
+  after PR #42.
+- **Not changed:** any weight, any `expected.json`, the synthetic agent list, other checks.
+- **Gate (cloud sandbox, D-99 stub):** lint exit 0; typecheck exit 0; `npm test` 1140/1140 in 58 files; build exit 0;
+  `npm run e2e` 53/53. Not run here: `npm run e2e:ownership`, `npm run e2e:base-path`, `scripts/check-migrations.sh`, the
+  Docker job. CI runs them.
+- **Left open:** the quoted numbers listed in the next section wait for the deploy.
+
+**Your hand steps:** You: review and merge this PR (it changes scoring, so it waits for you). You: deploy on Render once. You:
+then re-scan and update the quoted numbers, and edit the LinkedIn draft before posting it.
+
 ## A2: verified AI agent list (scheduled run, 2026-12-30, branch `rules/agents-verified-2026-12-30`, cut from main 0a82c9f)
 
 - **Built:** `rules/agents.json` now has 17 agents, so check A2 scores on real sites. All 13 pending tokens were read on

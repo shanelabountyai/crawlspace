@@ -471,6 +471,8 @@ Check A2 reads `rules/agents.json`. Operators rename, add and retire agents, so 
    moved: use the operator's new page as `source`. The page is gone or no longer names the token: move the entry to
    `pendingVerification` with a `note` saying what you tried.
 3. New token on one of those pages: add it only if the page ties it to AI (training, AI search, an assistant), as in D-231.
+   Mark it `"informational": true` if the page gives training, or a wide use of content, as its purpose; leave the field out
+   if it serves search results or fetches pages for a user (D-235).
 4. Set `lastReviewed` to today, run `npm test`, and record what changed in `docs/DECISIONS.md`.
 
 Adding or removing an agent can change A2 on sites already scanned, and so their score, without a new rubric version. The
